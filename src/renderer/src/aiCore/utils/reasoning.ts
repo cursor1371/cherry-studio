@@ -1250,7 +1250,7 @@ export function getCustomParameters(assistant: Assistant): Record<string, any> {
         [param.name]: param.value
       }
     }, {}) || {}
-  }
+  )
 }
 
 /**
