@@ -106,19 +106,25 @@ const ThinkModelTypes = [
   'gpt5_1_codex_max',
   'gpt5_2_codex',
   'gpt5_2',
+  'gpt56',
+  'gpt6',
+  'gpt6pro',
   'gpt5pro',
   'gpt52pro',
   'gpt_oss',
   'grok',
   'grok4_fast',
   'grok_4_3',
+  'grok_4_5',
   'gemini2_flash',
   'gemini2_pro',
   'gemini3_flash',
   'gemini3_pro',
   'gemini3_1_pro',
+  'gemini4_xhigh',
   'gemma4_hosted',
   'qwen',
+  'qwen4',
   'qwen_thinking',
   'doubao',
   'doubao_no_auto',
@@ -127,6 +133,8 @@ const ThinkModelTypes = [
   'mimo',
   'hunyuan',
   'zhipu',
+  'zhipu_52',
+  'zhipu_53',
   'perplexity',
   'deepseek_hybrid',
   'deepseek_v4',
@@ -134,7 +142,10 @@ const ThinkModelTypes = [
   'kimi_always_think',
   'claude',
   'claude46',
-  'mistral'
+  'claude5',
+  'mistral',
+  'muse',
+  'muse_max'
 ] as const
 
 /** If the model's reasoning effort could be controlled, or its reasoning behavior could be turned on/off.
@@ -148,12 +159,13 @@ const ThinkModelTypes = [
  * - 'medium': Enable medium reasoning effort for the model. (inherit from OpenAI)
  * - 'high': Enable high reasoning effort for the model. (inherit from OpenAI)
  * - 'xhigh': Enable extra high reasoning effort for the model. (inherit from OpenAI)
+ * - 'max': Enable maximum reasoning effort for the model.
  * - 'auto': Automatically determine the reasoning effort based on the model's capabilities.
  *            For some providers, it's same with 'default'.
  *            It's also used as "on" when the reasoning behavior of the model only could be set to "on" and "off".
  * - 'default': Depend on default behavior. It means we would not set any reasoning related settings when calling API.
  */
-export type ReasoningEffortOption = NonNullable<OpenAI.ReasoningEffort> | 'auto' | 'default'
+export type ReasoningEffortOption = NonNullable<OpenAI.ReasoningEffort> | 'max' | 'auto' | 'default'
 export type ThinkingOption = ReasoningEffortOption
 export type ThinkingModelType = (typeof ThinkModelTypes)[number]
 export type ThinkingOptionConfig = Record<ThinkingModelType, ThinkingOption[]>
@@ -173,6 +185,7 @@ export const EFFORT_RATIO: EffortRatio = {
   medium: 0.5,
   high: 0.8,
   xhigh: 0.9,
+  max: 1,
   auto: 2
 }
 

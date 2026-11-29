@@ -948,7 +948,9 @@
         "off": "Off",
         "off_description": "Disable reasoning",
         "xhigh": "Extra High",
-        "xhigh_description": "Extra high level reasoning"
+        "xhigh_description": "Extra high level reasoning",
+        "max": "Max",
+        "max_description": "Maximum reasoning effort"
       },
       "regular_phrases": {
         "add": "Add Phrase",

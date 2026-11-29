@@ -61,14 +61,6 @@ export const isGPT5SeriesReasoningModel = (model: Model) => {
   return isGPT5SeriesModel(model) && !modelId.includes('chat')
 }
 
-/**
- * Checks if a model belongs to the GPT-5 family (gpt-5, gpt-5.1, gpt-5.2, etc.).
- */
-export const isGPT5FamilyModel = (model: Model) => {
-  const modelId = getLowerBaseModelName(model.id)
-  return modelId.includes('gpt-5')
-}
-
 export const isGPT51SeriesModel = (model: Model) => {
   const modelId = getLowerBaseModelName(model.id)
   return modelId.includes('gpt-5.1')
@@ -79,32 +71,37 @@ export const isGPT52SeriesModel = (model: Model) => {
   return modelId.includes('gpt-5.2')
 }
 
+export const isGPT56SeriesModel = (model: Model) => {
+  const modelId = getLowerBaseModelName(model.id)
+  return /\bgpt-5\.(?:[6-9]|\d{2,})(?:[.-]|$)/.test(modelId)
+}
+
+export const isGPT6FamilyModel = (model: Model) => {
+  const modelId = getLowerBaseModelName(model.id)
+  return /\bgpt-(?:[6-9]|\d{2,})(?:[.-]|$)/.test(modelId)
+}
+
+/**
+ * Checks if a model belongs to the GPT-5 or newer GPT reasoning family (gpt-5.x, gpt-6.x, etc.).
+ */
+export const isGPT5FamilyModel = (model: Model) => {
+  const modelId = getLowerBaseModelName(model.id)
+  return modelId.includes('gpt-5') || isGPT6FamilyModel(model)
+}
+
 export const isSupportVerbosityModel = isGPT5FamilyModel
 
 /**
  * Determines if a model supports the "none" reasoning effort parameter.
  *
  * This applies to GPT-5.x sub-version models (non-chat, non-pro variants).
- * These models allow setting reasoning_effort to "none" to skip reasoning steps.
+ * GPT-6+ models require at least "low" and reject "none" with HTTP 400.
  * Codex variants are supported from GPT-5.3 onwards; GPT-5.1/5.2 codex models are excluded.
- *
- * @param model - The model to check
- * @returns true if the model supports "none" reasoning effort, false otherwise
- *
- * @example
- * ```ts
- * // Returns true
- * isSupportNoneReasoningEffortModel({ id: 'gpt-5.1', provider: 'openai' })
- * isSupportNoneReasoningEffortModel({ id: 'gpt-5.2-mini', provider: 'openai' })
- * isSupportNoneReasoningEffortModel({ id: 'gpt-5.3-codex', provider: 'openai' })
- *
- * // Returns false
- * isSupportNoneReasoningEffortModel({ id: 'gpt-5.1-pro', provider: 'openai' })
- * isSupportNoneReasoningEffortModel({ id: 'gpt-5.1-codex', provider: 'openai' })
- * isSupportNoneReasoningEffortModel({ id: 'gpt-5-pro', provider: 'openai' })
- * ```
  */
 export function isSupportNoneReasoningEffortModel(model: Model): boolean {
+  if (isGPT6FamilyModel(model)) {
+    return false
+  }
   const modelId = getLowerBaseModelName(model.id)
   const isCodex = modelId.includes('codex')
   const isOldCodex = isCodex && (isGPT51SeriesModel(model) || isGPT52SeriesModel(model))
@@ -142,6 +139,7 @@ export function isSupportedReasoningEffortOpenAIModel(model: Model): boolean {
     (modelId.includes('o1') && !(modelId.includes('o1-preview') || modelId.includes('o1-mini'))) ||
     modelId.includes('o3') ||
     modelId.includes('o4') ||
+    /(?:^|\/)o(?:[5-9]|\d{2,})(?:-[\w.-]+)?$/.test(modelId) ||
     modelId.includes('gpt-oss') ||
     (isGPT5FamilyModel(model) && !modelId.includes('chat'))
   )

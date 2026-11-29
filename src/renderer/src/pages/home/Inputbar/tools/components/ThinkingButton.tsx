@@ -111,7 +111,8 @@ const ThinkingButton: FC<Props> = ({
     low: t('assistants.settings.reasoning_effort.low'),
     medium: t('assistants.settings.reasoning_effort.medium'),
     auto: t('assistants.settings.reasoning_effort.auto'),
-    xhigh: t('assistants.settings.reasoning_effort.xhigh')
+    xhigh: t('assistants.settings.reasoning_effort.xhigh'),
+    max: t('assistants.settings.reasoning_effort.max', 'Max')
   } as const satisfies Record<ThinkingOption, string>
 
   const reasoningEffortDescriptionMap = {
@@ -122,6 +123,7 @@ const ThinkingButton: FC<Props> = ({
     medium: t('assistants.settings.reasoning_effort.medium_description'),
     high: t('assistants.settings.reasoning_effort.high_description'),
     xhigh: t('assistants.settings.reasoning_effort.xhigh_description'),
+    max: t('assistants.settings.reasoning_effort.max_description', 'Maximum reasoning effort'),
     auto: t('assistants.settings.reasoning_effort.auto_description')
   } as const satisfies Record<ThinkingOption, string>
 
@@ -146,9 +148,11 @@ const ThinkingButton: FC<Props> = ({
   const isThinkingEnabled =
     currentReasoningEffort !== undefined && currentReasoningEffort !== 'none' && currentReasoningEffort !== 'default'
 
-  // Check if model supports multiple thinking levels (more than one of: low, medium, high, xhigh, minimal)
+  // Check if model supports multiple thinking levels (more than one of: low, medium, high, xhigh, max, minimal)
   const hasMultipleLevels = useMemo(() => {
-    return supportedOptions.filter((opt) => ['low', 'medium', 'high', 'xhigh', 'minimal'].includes(opt)).length > 1
+    return (
+      supportedOptions.filter((opt) => ['low', 'medium', 'high', 'xhigh', 'max', 'minimal'].includes(opt)).length > 1
+    )
   }, [supportedOptions])
 
   const disableThinking = useCallback(() => {
@@ -251,6 +255,7 @@ const ThinkingIcon = (props: { option?: ThinkingOption; isFixedReasoning?: boole
         IconComponent = MdiLightbulbOn90
         break
       case 'xhigh':
+      case 'max':
         IconComponent = MdiLightbulbOn
         break
       case 'auto':

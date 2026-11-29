@@ -15,6 +15,8 @@ import {
   isGPT51CodexMaxModel,
   isGPT51SeriesModel,
   isGPT52SeriesModel,
+  isGPT56SeriesModel,
+  isGPT6FamilyModel,
   isOpenAIDeepResearchModel,
   isOpenAIOpenWeightModel,
   isOpenAIReasoningModel,
@@ -23,10 +25,14 @@ import {
 import {
   GEMINI_FLASH_MODEL_REGEX,
   isClaude46SeriesModel,
+  isClaudeMythosPreviewModel,
   isGemini3FlashModel,
   isGemini3ProModel,
   isGemini31FlashLiteModel,
   isGemini31ProModel,
+  isGemini37PlusFlashModel,
+  isGemini4OrNewerModel,
+  isGemini4XhighModel,
   isKimi25OrNewerModel,
   isSupportAdaptiveThinkingClaudeModel,
   withModelIdAndNameAsId
@@ -35,19 +41,12 @@ import { isTextToImageModel } from './vision'
 
 // Reasoning models
 export const REASONING_REGEX =
-  /^(?!.*-non-reasoning\b)(o\d+(?:-[\w-]+)?|.*\b(?:reasoning|reasoner|thinking|think)\b.*|.*-[rR]\d+.*|.*\bqwq(?:-[\w-]+)?\b.*|.*\bhunyuan-t1(?:-[\w-]+)?\b.*|.*\bglm-zero-preview\b.*|.*\bgrok-(?:3-mini|4|4-fast|build)(?:-[\w-]+)?\b.*)$/i
+  /^(?!.*-non-reasoning\b)(o\d+(?:-[\w-]+)?|.*\b(?:reasoning|reasoner|thinking|think)\b.*|.*-[rR]\d+.*|.*\bqwq(?:-[\w-]+)?\b.*|.*\bhunyuan-t1(?:-[\w-]+)?\b.*|.*\bglm-zero-preview\b.*|.*\bgrok-(?:3-mini|4(?:\.\d+)?|4-fast|build|[5-9]|\d{2,})(?:-[\w-]+)?\b.*|.*\bmuse-(?:spark|wonder|ember|glimmer)(?:-[\w.-]+)?\b.*)$/i
 
 // 模型类型到支持的reasoning_effort的映射表
 // TODO: refactor this. too many identical options
 export const MODEL_SUPPORTED_REASONING_EFFORT = {
   default: ['low', 'medium', 'high'] as const,
-  // Constrains effort on reasoning for reasoning models. Currently supported values are (none, minimal, low, medium, high, and xhigh).
-  // Reducing reasoning effort can result in faster responses and fewer tokens used on reasoning in a response.
-  // • (gpt-5.1) defaults to none, which does not perform reasoning.
-  //   The supported reasoning values for (gpt-5.1) are (none, low, medium, and high). Tool calls are supported for all reasoning values in (gpt-5.1).
-  // • All models before (gpt-5.1) default to medium reasoning effort, and do not support (none).
-  // • The (gpt-5-pro) model defaults to (and only supports) (high reasoning effort).
-  // • xhigh is supported for all models after (gpt-5.1-codex-max).
   o: ['low', 'medium', 'high'] as const,
   openai_deep_research: ['medium'] as const,
   gpt5: ['minimal', 'low', 'medium', 'high'] as const,
@@ -56,26 +55,31 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   gpt5_1_codex: ['medium', 'high'] as const,
   gpt5_1_codex_max: ['medium', 'high', 'xhigh'] as const,
   gpt5_2_codex: ['low', 'medium', 'high', 'xhigh'] as const,
-  // Fallback for GPT-5.2+ base models and GPT-5.3+ codex models
+  // Fallback for GPT-5.2~5.5 base models and GPT-5.3+ codex models
   gpt5_2: ['none', 'low', 'medium', 'high', 'xhigh'] as const,
+  gpt56: ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const,
+  gpt6: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
+  gpt6pro: ['medium', 'high', 'xhigh', 'max'] as const,
   gpt5pro: ['high'] as const,
-  // Fallback for GPT-5.2+ pro models
+  // Fallback for GPT-5.2~5.5 pro models
   gpt52pro: ['medium', 'high', 'xhigh'] as const,
   gpt_oss: ['low', 'medium', 'high'] as const,
   grok: ['low', 'high'] as const,
   grok4_fast: ['auto'] as const,
   grok_4_3: ['none', 'low', 'medium', 'high'] as const,
+  grok_4_5: ['low', 'medium', 'high', 'xhigh'] as const,
   gemini2_flash: ['low', 'medium', 'high', 'auto'] as const,
   gemini2_pro: ['low', 'medium', 'high', 'auto'] as const,
-  // Also Gemini 3.1 Flash(-lite)
+  // Also Gemini 3.1 Flash(-lite), 3.5 Flash(-lite), 3.6 Flash
   gemini3_flash: ['minimal', 'low', 'medium', 'high'] as const,
   gemini3_pro: ['low', 'high'] as const,
+  // Also Gemini 3.7+ Flash and Gemini 4 Carbon/Argon
   gemini3_1_pro: ['low', 'medium', 'high'] as const,
-  // Google-hosted Gemma 4 documents `minimal` as the closest supported near-off
-  // setting for most requests, but does not guarantee thinking is fully disabled.
-  // Keep the formal UI options aligned with the API guarantee and omit `none`.
+  // Gemini 4 Neon and Hydrogen
+  gemini4_xhigh: ['low', 'medium', 'high', 'xhigh'] as const,
   gemma4_hosted: ['minimal', 'high'] as const,
   qwen: ['low', 'medium', 'high'] as const,
+  qwen4: ['low', 'high', 'xhigh'] as const,
   qwen_thinking: ['low', 'medium', 'high'] as const,
   doubao: ['auto', 'high'] as const,
   doubao_no_auto: ['high'] as const,
@@ -84,16 +88,22 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   hunyuan: ['auto'] as const,
   mimo: ['auto'] as const,
   zhipu: ['auto'] as const,
+  zhipu_52: ['low', 'high', 'max'] as const,
+  zhipu_53: ['low', 'high', 'max'] as const,
   perplexity: ['low', 'medium', 'high'] as const,
   deepseek_hybrid: ['auto'] as const,
-  deepseek_v4: ['high', 'xhigh'] as const,
+  deepseek_v4: ['low', 'high', 'max'] as const,
   kimi_k2_5: ['none', 'auto'] as const,
   kimi_always_think: ['auto'] as const,
   // Claude 3.7, 4.0, 4.5 reasoning models
   claude: ['low', 'medium', 'high'] as const,
-  // Claude 4.6 supports low, medium, high, xhigh (xhigh is mapped to max in API)
+  // Claude 4.6 and Mythos Preview (xhigh is mapped to max in API)
   claude46: ['low', 'medium', 'high', 'xhigh'] as const,
-  mistral: ['high'] as const
+  // Claude Opus 4.7+ and Claude 5+ series
+  claude5: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
+  mistral: ['high'] as const,
+  muse: ['minimal', 'low', 'medium', 'high', 'xhigh'] as const,
+  muse_max: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
 } as const satisfies ReasoningEffortConfig
 
 // Model type to supported options mapping
@@ -108,19 +118,25 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
   gpt5_1_codex: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt5_1_codex] as const,
   gpt5_2_codex: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt5_2_codex] as const,
   gpt5_2: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt5_2] as const,
+  gpt56: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt56] as const,
+  gpt6: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt6] as const,
+  gpt6pro: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt6pro] as const,
   gpt5_1_codex_max: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt5_1_codex_max] as const,
   gpt52pro: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt52pro] as const,
   gpt_oss: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gpt_oss] as const,
   grok: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.grok] as const,
   grok4_fast: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.grok4_fast] as const,
   grok_4_3: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.grok_4_3] as const,
+  grok_4_5: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.grok_4_5] as const,
   gemini2_flash: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini2_flash] as const,
   gemini2_pro: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini2_pro] as const,
   gemini3_flash: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini3_flash] as const,
   gemini3_pro: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini3_pro] as const,
   gemini3_1_pro: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini3_1_pro] as const,
+  gemini4_xhigh: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini4_xhigh] as const,
   gemma4_hosted: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemma4_hosted] as const,
   qwen: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.qwen] as const,
+  qwen4: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.qwen4] as const,
   qwen_thinking: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.qwen_thinking] as const,
   doubao: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.doubao] as const,
   doubao_no_auto: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.doubao_no_auto] as const,
@@ -129,6 +145,8 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
   mimo: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.mimo] as const,
   hunyuan: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.hunyuan] as const,
   zhipu: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.zhipu] as const,
+  zhipu_52: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.zhipu_52] as const,
+  zhipu_53: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.zhipu_53] as const,
   perplexity: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.perplexity] as const,
   deepseek_hybrid: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.deepseek_hybrid] as const,
   deepseek_v4: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.deepseek_v4] as const,
@@ -136,7 +154,10 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
   kimi_always_think: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.kimi_always_think] as const,
   claude: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.claude] as const,
   claude46: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.claude46] as const,
-  mistral: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.mistral] as const
+  claude5: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.claude5] as const,
+  mistral: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.mistral] as const,
+  muse: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.muse] as const,
+  muse_max: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.muse_max] as const
 } as const
 
 // TODO: add ut
@@ -145,15 +166,19 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
   const modelId = getLowerBaseModelName(model.id)
   if (isClaudeReasoningModel(model)) {
     thinkingModelType = 'claude'
-    // Opus 4.7+ reuses the 4.6 effort list (low/medium/high/xhigh); provider-level
-    // mapping still distinguishes them (Opus 4.7+ sends native 'xhigh', 4.6 sends 'max').
-    if (isClaude46SeriesModel(model) || isSupportAdaptiveThinkingClaudeModel(model)) {
+    if (isClaude46SeriesModel(model) || isClaudeMythosPreviewModel(model)) {
       thinkingModelType = 'claude46'
+    } else if (isSupportAdaptiveThinkingClaudeModel(model)) {
+      thinkingModelType = 'claude5'
     }
   } else if (isOpenAIDeepResearchModel(model)) {
     return 'openai_deep_research'
   } else if (isGPT5FamilyModel(model)) {
-    if (isGPT51SeriesModel(model)) {
+    if (isGPT6FamilyModel(model)) {
+      thinkingModelType = modelId.includes('-pro') ? 'gpt6pro' : 'gpt6'
+    } else if (isGPT56SeriesModel(model)) {
+      thinkingModelType = modelId.includes('-pro') ? 'gpt6pro' : 'gpt56'
+    } else if (isGPT51SeriesModel(model)) {
       if (modelId.includes('codex')) {
         thinkingModelType = 'gpt5_1_codex'
         if (isGPT51CodexMaxModel(model)) {
@@ -174,7 +199,7 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
         }
       }
     } else {
-      // GPT-5.2+ non-codex models (also serves as fallback for unknown future sub-versions)
+      // GPT-5.2~5.5 non-codex models
       if (modelId.includes('-pro')) {
         thinkingModelType = 'gpt52pro'
       } else {
@@ -185,6 +210,8 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
     thinkingModelType = 'gpt_oss'
   } else if (isSupportedReasoningEffortOpenAIModel(model)) {
     thinkingModelType = 'o'
+  } else if (isGrok45OrNewerModel(model)) {
+    thinkingModelType = 'grok_4_5'
   } else if (isGrok43Model(model)) {
     thinkingModelType = 'grok_4_3'
   } else if (isGrok4FastReasoningModel(model)) {
@@ -192,6 +219,10 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
   } else if (isSupportedThinkingTokenGeminiModel(model)) {
     if (isHostedGemma4ThinkingModel(model)) {
       thinkingModelType = 'gemma4_hosted'
+    } else if (isGemini4XhighModel(model)) {
+      thinkingModelType = 'gemini4_xhigh'
+    } else if (isGemini4OrNewerModel(model) || isGemini37PlusFlashModel(model)) {
+      thinkingModelType = 'gemini3_1_pro'
     } else if (isGemini3FlashModel(model) || isGemini31FlashLiteModel(model)) {
       thinkingModelType = 'gemini3_flash'
     } else if (isGemini3ProModel(model)) {
@@ -205,11 +236,18 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
     }
   } else if (isSupportedReasoningEffortGrokModel(model)) {
     thinkingModelType = 'grok'
+  } else if (isMuseMaxEffortModel(model)) {
+    thinkingModelType = 'muse_max'
+  } else if (isMuseReasoningModel(model)) {
+    thinkingModelType = 'muse'
   } else if (isSupportedThinkingTokenQwenModel(model)) {
     if (isQwenAlwaysThinkModel(model)) {
       thinkingModelType = 'qwen_thinking'
+    } else if (isQwen4PlusModel(model)) {
+      thinkingModelType = 'qwen4'
+    } else {
+      thinkingModelType = 'qwen'
     }
-    thinkingModelType = 'qwen'
   } else if (isSupportedThinkingTokenDoubaoModel(model)) {
     if (isDoubaoThinkingAutoModel(model)) {
       thinkingModelType = 'doubao'
@@ -225,7 +263,13 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
   } else if (isSupportedReasoningEffortPerplexityModel(model)) {
     thinkingModelType = 'perplexity'
   } else if (isSupportedThinkingTokenZhipuModel(model)) {
-    thinkingModelType = 'zhipu'
+    if (isZhipuGLM53PlusModel(model)) {
+      thinkingModelType = 'zhipu_53'
+    } else if (isZhipuGLM52Model(model)) {
+      thinkingModelType = 'zhipu_52'
+    } else {
+      thinkingModelType = 'zhipu'
+    }
   } else if (isDeepSeekV4PlusModel(model)) {
     thinkingModelType = 'deepseek_v4'
   } else if (isDeepSeekHybridInferenceModel(model)) {
@@ -262,51 +306,6 @@ const _getModelSupportedReasoningEffortOptions = (model: Model): ReasoningEffort
 
 /**
  * Gets the supported reasoning effort options for a given model.
- *
- * This function determines which reasoning effort levels a model supports based on its type.
- * It works with models that support either `reasoning_effort` parameter (like OpenAI o-series)
- * or thinking token control (like Claude, Gemini, Qwen, etc.).
- *
- * The function implements a fallback mechanism: it first checks the model's `id`, and if that
- * doesn't match any known patterns, it falls back to checking the model's `name`.
- *
- * @param model - The model to check for reasoning effort support. Can be undefined or null.
- * @returns An array of supported reasoning effort options, or undefined if:
- *          - The model is null/undefined
- *          - The model doesn't support reasoning effort or thinking tokens
- *
- *          All reasoning models support the 'default' option (always the first element),
- *          which represents no additional configuration for thinking behavior.
- *
- * @example
- * // OpenAI o-series models support default, low, medium, high
- * getModelSupportedReasoningEffortOptions({ id: 'o3-mini', ... })
- * // Returns: ['default', 'low', 'medium', 'high']
- * // 'default' = no additional configuration for thinking behavior
- *
- * @example
- * // GPT-5.1 models support default, none, low, medium, high
- * getModelSupportedReasoningEffortOptions({ id: 'gpt-5.1', ... })
- * // Returns: ['default', 'none', 'low', 'medium', 'high']
- * // 'default' = no additional configuration
- * // 'none' = explicitly disable reasoning
- *
- * @example
- * // Gemini Flash models support default, none, low, medium, high, auto
- * getModelSupportedReasoningEffortOptions({ id: 'gemini-2.5-flash-latest', ... })
- * // Returns: ['default', 'none', 'low', 'medium', 'high', 'auto']
- * // 'default' = no additional configuration
- * // 'auto' = let the model automatically decide
- *
- * @example
- * // Non-reasoning models return undefined
- * getModelSupportedReasoningEffortOptions({ id: 'gpt-4o', ... })
- * // Returns: undefined
- *
- * @example
- * // Name fallback when id doesn't match
- * getModelSupportedReasoningEffortOptions({ id: 'custom-id', name: 'gpt-5.1', ... })
- * // Returns: ['default', 'none', 'low', 'medium', 'high']
  */
 export const getModelSupportedReasoningEffortOptions = (
   model: Model | undefined | null
@@ -350,7 +349,8 @@ export function isSupportedReasoningEffortModel(model?: Model): boolean {
     isSupportedReasoningEffortOpenAIModel(model) ||
     isSupportedReasoningEffortGrokModel(model) ||
     isSupportedReasoningEffortPerplexityModel(model) ||
-    isMistralReasoningModel(model)
+    isMistralReasoningModel(model) ||
+    isMuseReasoningModel(model)
   )
 }
 
@@ -359,7 +359,7 @@ export function isSupportedReasoningEffortGrokModel(model?: Model): boolean {
     return false
   }
 
-  if (isGrok43Model(model)) {
+  if (isGrok43Model(model) || isGrok45OrNewerModel(model)) {
     return true
   }
 
@@ -384,15 +384,25 @@ export function isMistralReasoningModel(model?: Model): boolean {
   return modelId.includes('mistral-small-2603')
 }
 
+export function isMuseReasoningModel(model?: Model): boolean {
+  if (!model) return false
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^muse-(?:spark|wonder|ember|glimmer)/i.test(modelId)
+}
+
+export function isMuseMaxEffortModel(model?: Model): boolean {
+  if (!model) return false
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return (
+    modelId.includes('muse-wonder') ||
+    modelId.includes('muse-ember') ||
+    (modelId.includes('muse-spark-1.3') && !modelId.includes('contributor'))
+  )
+}
+
 /**
  * Checks if the model is Grok 4 Fast reasoning version
  * Explicitly excludes non-reasoning variants (models with 'non-reasoning' in their ID)
- *
- * Note: XAI official uses different model IDs for reasoning vs non-reasoning
- * Third-party providers like OpenRouter expose a single ID with reasoning parameters, while first-party providers require separate IDs. Only the OpenRouter variant supports toggling.
- *
- * @param model - The model to check
- * @returns true if the model is a reasoning-enabled Grok 4 Fast model
  */
 export function isGrok4FastReasoningModel(model?: Model): boolean {
   if (!model) {
@@ -406,9 +416,6 @@ export function isGrok4FastReasoningModel(model?: Model): boolean {
 /**
  * Checks if the model is Grok 4.3
  * Explicitly excludes non-reasoning variants (models with 'non-reasoning' in their ID)
- *
- * grok-4.3 is the first xAI model to natively support reasoning_effort with 4 levels:
- * none, low, medium, high
  */
 export function isGrok43Model(model?: Model): boolean {
   if (!model) {
@@ -417,6 +424,23 @@ export function isGrok43Model(model?: Model): boolean {
 
   const modelId = getLowerBaseModelName(model.id)
   return modelId.includes('grok-4.3') && !modelId.includes('non-reasoning')
+}
+
+/**
+ * Checks if the model is Grok 4.5 or newer (4.5, 4.6, 4.7, 4.20, 5+, etc.).
+ * Supports reasoning_effort: low, medium, high, xhigh (no 'none').
+ */
+export function isGrok45OrNewerModel(model?: Model): boolean {
+  if (!model) {
+    return false
+  }
+
+  const modelId = getLowerBaseModelName(model.id)
+  if (modelId.includes('non-reasoning') || isGrok43Model(model) || isGrok4FastReasoningModel(model)) {
+    return false
+  }
+
+  return /grok-(?:4\.(?:[5-9]\d*|\d{2,})|[5-9]|\d{2,})/.test(modelId)
 }
 
 export function isGrokReasoningModel(model?: Model): boolean {
@@ -454,7 +478,7 @@ export function isGeminiReasoningModel(model?: Model): boolean {
 
 // Gemini 支持思考模式的模型正则
 export const GEMINI_THINKING_MODEL_REGEX =
-  /gemini-(?:2\.5.*(?:-latest)?|3(?:\.\d+)?-(?:flash|pro)(?:-preview)?|flash-latest|pro-latest|flash-lite-latest)(?:-[\w-]+)*$/i
+  /gemini-(?:2\.5.*(?:-latest)?|3(?:\.\d+)?-(?:flash|pro)(?:-preview)?|(?:3\.[5-9]|[4-9]|\d{2,})(?:\.\d+)?-[\w]+(?:-preview)?|flash-latest|pro-latest|flash-lite-latest)(?:-[\w-]+)*$/i
 
 export const isHostedGemma4ThinkingModel = (model?: Model): boolean => {
   if (!model) {
@@ -485,6 +509,21 @@ export const isSupportedThinkingTokenGeminiModel = (model: Model): boolean => {
   }
 }
 
+export function isQwen4PlusModel(model?: Model): boolean {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id, '/')
+  if (
+    ['coder', 'asr', 'tts', 'reranker', 'embedding', 'instruct', 'thinking', 'image'].some((field) =>
+      modelId.includes(field)
+    )
+  ) {
+    return false
+  }
+  return /^qwen(?:[4-9]|\d{2,})(?:\.\d+)?(?:-|$)/i.test(modelId)
+}
+
 /** 是否为Qwen推理模型 */
 export function isQwenReasoningModel(model?: Model): boolean {
   if (!model) {
@@ -493,10 +532,8 @@ export function isQwenReasoningModel(model?: Model): boolean {
 
   const modelId = getLowerBaseModelName(model.id, '/')
 
-  if (modelId.startsWith('qwen3')) {
-    if (modelId.includes('thinking')) {
-      return true
-    }
+  if ((modelId.startsWith('qwen3') || /^qwen(?:[4-9]|\d{2,})/.test(modelId)) && modelId.includes('thinking')) {
+    return true
   }
 
   if (isSupportedThinkingTokenQwenModel(model)) {
@@ -510,7 +547,7 @@ export function isQwenReasoningModel(model?: Model): boolean {
   return false
 }
 
-/** Whether it is a Qwen3 or Qwen3.5 reasoning model that supports thinking control */
+/** Whether it is a Qwen3+ reasoning model that supports thinking control */
 export function isSupportedThinkingTokenQwenModel(model?: Model): boolean {
   if (!model) {
     return false
@@ -518,25 +555,18 @@ export function isSupportedThinkingTokenQwenModel(model?: Model): boolean {
 
   const modelId = getLowerBaseModelName(model.id, '/')
 
-  // Filter specific qwen3 variants
+  // Filter specific qwen variants
   if (
     ['coder', 'asr', 'tts', 'reranker', 'embedding', 'instruct', 'thinking'].some((field) => modelId.includes(field))
   ) {
     return false
   }
 
-  // qwen 3.5~3.9 series models, all support
-  if (/^qwen3\.[5-9]/.test(modelId)) {
+  // qwen 3.5~3.9 and qwen 4+ series models
+  if (/^qwen3\.[5-9]/.test(modelId) || isQwen4PlusModel(model)) {
     return true
   }
 
-  // dashscope variants, including max, plus, flash
-  // instruct/thinking variant already filtered
-  // https://help.aliyun.com/zh/model-studio/deep-thinking
-  // https://bailian.console.aliyun.com/cn-beijing/?spm=5176.29619931.J_AHgvE-XDhTWrtotIBlDQQ.13.74cd521cKLGUN4&tab=doc#/doc/?type=model&url=2840914
-  // Known limitations:
-  //    In the global deployment environment, qwen-max still points to the non-reasoning snapshot from 2025-09-23,
-  //    whereas in mainland China, qwen-max has been updated to the latest 2026-01-23 snapshot, which supports reasoning control. - 2026-03-05
   const MAX_REGEX = /^(?:qwen3-max(?!-2025-09-23)|qwen-max-latest)(?:-|$)/i
   const PLUS_REGEX = /^qwen(?:3\.[5-9])?-plus(?:-|$)/i
   const FLASH_REGEX = /^qwen(?:3\.[5-9])?-flash(?:-|$)/i
@@ -608,12 +638,19 @@ export function isClaude45ReasoningModel(model: Model): boolean {
 
 export function isClaude4SeriesModel(model: Model): boolean {
   const modelId = getLowerBaseModelName(model.id, '/')
-  // Supports various formats including:
-  // - Direct API: claude-sonnet-4, claude-opus-4-20250514
-  // - GCP Vertex AI: claude-sonnet-4@20250514
-  // - AWS Bedrock: anthropic.claude-sonnet-4-20250514-v1:0
   const regex = /claude-(sonnet|opus|haiku)-4(?:[.-]\d+)?(?:[@\-:][\w\-:]+)?$/i
   return regex.test(modelId)
+}
+
+export function isClaude5PlusModel(model?: Model): boolean {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return (
+    /(?:anthropic\.)?claude-(?:sonnet|opus|haiku|fable|mythos)-(?:[5-9]|\d{2,})/i.test(modelId) ||
+    isClaudeMythosPreviewModel(model)
+  )
 }
 
 export function isClaudeReasoningModel(model?: Model): boolean {
@@ -624,10 +661,9 @@ export function isClaudeReasoningModel(model?: Model): boolean {
   return (
     modelId.includes('claude-3-7-sonnet') ||
     modelId.includes('claude-3.7-sonnet') ||
-    modelId.includes('claude-sonnet-4') ||
-    modelId.includes('claude-opus-4') ||
-    modelId.includes('claude-haiku-4') ||
-    modelId.includes('claude-fable')
+    /claude-(?:sonnet|opus|haiku)-(?:[4-9]|\d{2,})/i.test(modelId) ||
+    modelId.includes('claude-fable') ||
+    modelId.includes('claude-mythos')
   )
 }
 
@@ -668,33 +704,35 @@ export const isSupportedReasoningEffortPerplexityModel = (model: Model): boolean
 }
 
 /**
- * Checks whether a Zhipu model supports thinking token control.
- *
- * Matches model IDs containing:
- * - `glm5` or `glm-5` (GLM-5 series)
- * - `glm-4.5`, `glm-4.6`, `glm-4.7` (GLM-4.x advanced series)
- *
- * Note: GLM-Z1 reasoning models are NOT included here — they are covered
- * by {@link isZhipuReasoningModel} instead.
+ * Checks whether a Zhipu model supports thinking control.
  */
 export const isSupportedThinkingTokenZhipuModel = (model: Model): boolean => {
   const modelId = getLowerBaseModelName(model.id, '/')
-  return /glm-?5|glm-4\.[567]/.test(modelId)
+  return /glm-?(?:[5-9]|\d{2,})|glm-4\.[567]/.test(modelId)
+}
+
+export const isZhipuGLM53PlusModel = (model: Model): boolean => {
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^glm-?(?:5\.(?:[3-9]|\d{2,})|[6-9]|\d{2,})(?:[.-]|$)/i.test(modelId)
+}
+
+export const isZhipuGLM52Model = (model: Model): boolean => {
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^glm-?5\.2(?:-|$)/i.test(modelId)
 }
 
 export const isSupportedThinkingTokenMiMoModel = (model: Model): boolean => {
   const modelId = getLowerBaseModelName(model.id, '/')
-  return ['mimo-v2-flash', 'mimo-v2-pro', 'mimo-v2-omni', 'mimo-v2.5', 'mimo-v2.5-pro'].includes(modelId)
+  if (/(?:tts|asr|embed)/.test(modelId)) {
+    return false
+  }
+  return /^mimo-v(?:2(?:-(?:flash|pro|omni)(?:-[\w-]+)?|\.(?:[5-9]\d*)(?:-[\w-]+)?)|(?:[3-9]|\d{2,})(?:\.\d+)?(?:-[\w-]+)?)$/i.test(
+    modelId
+  )
 }
 
 /**
  * Detects whether a Kimi model supports thinking control
- *
- * This function identifies Kimi models that support thinking token control.
- * Currently only supports Kimi K2.5 / K2.6 and their variants.
- *
- * @param model - The model object to check
- * @returns true if the model supports thinking control, false otherwise
  */
 const _isSupportedThinkingTokenKimiModel = (model: Model): boolean => {
   return isKimi25OrNewerModel(model)
@@ -707,22 +745,9 @@ export const isSupportedThinkingTokenKimiModel = (model: Model): boolean => {
 
 /**
  * Detects whether the model is the Kimi K2.7 Code variant.
- *
- * Per Moonshot's official docs, `kimi-k2.7-code` is an "always-think" model:
- *   - Only accepts `{ type: 'enabled' }` for the `thinking` parameter
- *   - Rejects `{ type: 'disabled' }` and any other value with an API error
- *   - Does not accept `budget_tokens` (the default `{"type": "enabled"}` shape only)
- *
- * Use this helper to short-circuit thinking-control branches that would otherwise
- * emit unsupported parameters for this model. Mirrors the `isMiniMaxM3Model` /
- * `isQwenAlwaysThinkModel` pattern (always-think variants get their own predicate
- * rather than ad-hoc string checks at every call site).
  */
 const _isKimiK27CodeModel = (model: Model): boolean => {
   const modelId = getLowerBaseModelName(model.id, '/')
-  // Anchored: matches `kimi-k2.7-code` with optional trailing `-<segment>`.
-  // Avoids accidentally matching future variants like `kimi-k2.7-coder` or
-  // model ids that embed `k2.7-code` as a substring (e.g. `k2.7-coder-preview`).
   return /^kimi-k2\.7-code(?:-[\w-]+)?$/i.test(modelId)
 }
 
@@ -733,8 +758,8 @@ export const isKimiK27CodeModel = (model?: Model): boolean => {
 }
 
 /**
- * Matches DeepSeek V4+ models (e.g., deepseek-v4-flash, deepseek-v4-pro, deepseek-v5-xxx).
- * V4+ models default to thinking enabled and support reasoning_effort: "high" | "max".
+ * Matches DeepSeek V4+ models (e.g., deepseek-v4-flash, deepseek-v4.1-flash, deepseek-v4-pro).
+ * V4+ models default to thinking enabled and support reasoning_effort: "none" | "low" | "high" | "max".
  */
 export const isDeepSeekV4PlusModel = (model: Model) => {
   const { idResult, nameResult } = withModelIdAndNameAsId(model, (model) => {
@@ -749,14 +774,6 @@ export const isDeepSeekV4PlusModel = (model: Model) => {
 export const isDeepSeekHybridInferenceModel = (model: Model) => {
   const { idResult, nameResult } = withModelIdAndNameAsId(model, (model) => {
     const modelId = getLowerBaseModelName(model.id)
-    // openrouter: deepseek/deepseek-chat-v3.1 不知道会不会有其他provider仿照ds官方分出一个同id的作为非思考模式的模型，这里有风险
-    // 这里假定所有deepseek-chat都是deepseek-v3.2
-    // Matches: "deepseek-v3" followed by ".digit" or "-digit".
-    // Optionally, this can be followed by ".alphanumeric_sequence" or "-alphanumeric_sequence"
-    // until the end of the string.
-    // Examples: deepseek-v3.1, deepseek-v3-1, deepseek-v3.1.2, deepseek-v3.1-alpha
-    // Does NOT match: deepseek-v3.123 (missing separator after '1'), deepseek-v3.x (x isn't a digit)
-    // TODO: move to utils and add test cases
     return (
       /(\w+-)?deepseek-v3(?:\.\d|-\d)(?:(\.|-)(?!speciale$)\w+)?$/.test(modelId) ||
       modelId.includes('deepseek-chat-v3.1') ||
@@ -799,19 +816,17 @@ export const isMiniMaxReasoningModel = (model?: Model): boolean => {
     return false
   }
   const modelId = getLowerBaseModelName(model.id, '/')
-  return (['minimax-m1', 'minimax-m2', 'minimax-m2.1', 'minimax-m2.5', 'minimax-m2.7', 'minimax-m3'] as const).some(
-    (id) => modelId.includes(id)
-  )
+  return /minimax-m(?:[1-9]|\d{2,})/i.test(modelId)
 }
 
-// MiniMax-M3 only accepts thinking.type 'adaptive' | 'disabled' on the OpenAI-compatible
+// MiniMax-M3+ only accepts thinking.type 'adaptive' | 'disabled' on the OpenAI-compatible
 // endpoint, unlike M1/M2.x which use 'enabled'.
 export const isMiniMaxM3Model = (model?: Model): boolean => {
   if (!model) {
     return false
   }
   const modelId = getLowerBaseModelName(model.id, '/')
-  return /^minimax-m3(?:\.\d+)?(?:-[\w-]+)?$/i.test(modelId)
+  return /^minimax-m(?:[3-9]|\d{2,})(?:\.\d+)?(?:-[\w-]+)?$/i.test(modelId)
 }
 
 export const isBaichuanReasoningModel = (model?: Model): boolean => {
@@ -824,17 +839,6 @@ export const isBaichuanReasoningModel = (model?: Model): boolean => {
   return modelId === 'baichuan-m2' || modelId === 'baichuan-m3'
 }
 
-/**
- * Check if the model is a Kimi reasoning model
- *
- * This function identifies Moonshot AI's Kimi series reasoning models.
- * Currently should only support:
- * - Kimi K2 Thinking and its variants (including -turbo suffix)
- * - Kimi K2.5+ (K2.5, K2.6, ...) and K3+ (K3, K3.x, K4, ...)
- *
- * @param model - The model object to check, can be undefined
- * @returns true if it's a Kimi reasoning model, false otherwise
- */
 const _isKimiReasoningModel = (model: Model): boolean => {
   const modelId = getLowerBaseModelName(model.id, '/')
   // Match kimi-k2-thinking, kimi-k2-thinking-turbo, or kimi-k2.5+ / kimi-k3+
@@ -876,6 +880,7 @@ export function isReasoningModel(model?: Model): boolean {
     isGeminiReasoningModel(model) ||
     isQwenReasoningModel(model) ||
     isGrokReasoningModel(model) ||
+    isMuseReasoningModel(model) ||
     isHunyuanReasoningModel(model) ||
     isPerplexityReasoningModel(model) ||
     isZhipuReasoningModel(model) ||
@@ -902,12 +907,13 @@ export function isReasoningModel(model?: Model): boolean {
 
 const THINKING_TOKEN_MAP: Record<string, { min: number; max: number }> = {
   // Gemini models
+  'gemini-(?:[4-9]|\\d{2,})(?:\\.\\d+)?-[\\w]+.*$': { min: 0, max: 32768 },
   'gemini-2\\.5-flash-lite.*$': { min: 512, max: 24576 },
   'gemini-.*-flash.*$': { min: 0, max: 24576 },
   'gemini-.*-pro.*$': { min: 128, max: 32768 },
 
   // Qwen models
-  // qwen-plus-x 系列自 qwen-plus-2025-07-28 后模型最长思维链变为 81_920, qwen-plus 模型于 2025.9.16 同步变更
+  '^qwen(?:[4-9]|\\d{2,})': { min: 0, max: 131_072 },
   'qwen3-235b-a22b-thinking-2507$': { min: 0, max: 81_920 },
   'qwen3-30b-a3b-thinking-2507$': { min: 0, max: 81_920 },
   'qwen3-vl-235b-a22b-thinking$': { min: 0, max: 81_920 },
@@ -919,25 +925,18 @@ const THINKING_TOKEN_MAP: Record<string, { min: number; max: number }> = {
   'qwen-plus.*$': { min: 0, max: 81_920 },
   'qwen-turbo.*$': { min: 0, max: 38_912 },
   'qwen-flash.*$': { min: 0, max: 81_920 },
-  // qwen3-max series (reasoning models, equivalent to qwen-plus for thinking budget)
   'qwen3-max(-.*)?$': { min: 0, max: 81_920 },
-  // Qwen3.5+ series (max thinking budget: 81920)
   '^qwen3\\.[5-9]': { min: 0, max: 81_920 },
   'qwen3-(?!max).*$': { min: 1024, max: 38_912 },
 
   // Claude models (supports AWS Bedrock 'anthropic.' prefix, GCP Vertex AI '@' separator, and '-v1:0' suffix)
-  // Opus 4.7+ supports 128K output tokens. Uses adaptive thinking (no budgetTokens sent),
-  // but the limit entry is still consulted for the Poe / openai-compatible fallback paths.
+  '(?:anthropic\\.)?claude-(?:opus|fable|mythos)-(?:[5-9]|\\d{2,}|preview).*$': { min: 1024, max: 128_000 },
+  '(?:anthropic\\.)?claude-(?:sonnet|haiku)-(?:[5-9]|\\d{2,}).*$': { min: 1024, max: 64_000 },
   '(?:anthropic\\.)?claude-opus-4[.-](?:[7-9]|[1-9]\\d)(?:[@\\-:][\\w\\-:]+)?$': { min: 1024, max: 128_000 },
-  // Opus 4.6 supports 128K output tokens
   '(?:anthropic\\.)?claude-opus-4[.-]6(?:[@\\-:][\\w\\-:]+)?$': { min: 1024, max: 128_000 },
-  // Sonnet 4.6, and Haiku is assumed to be also 64k
   '(?:anthropic\\.)?claude-(:?sonnet|haiku)-4[.-]6.*(?:-v\\d+:\\d+)?$': { min: 1024, max: 64_000 },
-  // 4.5 series
   '(?:anthropic\\.)?claude-(:?haiku|sonnet|opus)-4[.-]5.*(?:-v\\d+:\\d+)?$': { min: 1024, max: 64_000 },
-  // Opus 4.1
   '(?:anthropic\\.)?claude-opus-4[.-]1.*(?:-v\\d+:\\d+)?$': { min: 1024, max: 32_000 },
-  // 4.0 series
   '(?:anthropic\\.)?claude-sonnet-4(?:[.-]0)?(?:[@-](?:\\d{4,}|[a-z][\\w-]*))?(?:-v\\d+:\\d+)?$': {
     min: 1024,
     max: 64_000
@@ -946,7 +945,6 @@ const THINKING_TOKEN_MAP: Record<string, { min: number; max: number }> = {
     min: 1024,
     max: 32_000
   },
-  // 3.7
   '(?:anthropic\\.)?claude-3[.-]7.*sonnet.*(?:-v\\d+:\\d+)?$': { min: 1024, max: 64_000 },
 
   // Baichuan models
@@ -970,31 +968,16 @@ export const findTokenLimit = (modelId: string): { min: number; max: number } | 
 
 /**
  * Determines if a model is a fixed reasoning model.
- *
- * A model is considered a fixed reasoning model if it meets all of the following criteria:
- * - It is a reasoning model
- * - It does NOT support thinking tokens
- * - It does NOT support reasoning effort
- *
- * @param model - The model to check
- * @returns `true` if the model is a fixed reasoning model, `false` otherwise
  */
 export const isFixedReasoningModel = (model: Model) =>
   isReasoningModel(model) && !isSupportedThinkingTokenModel(model) && !isSupportedReasoningEffortModel(model)
 
-// https://platform.minimaxi.com/docs/guides/text-m2-function-call#openai-sdk
-// https://docs.z.ai/guides/capabilities/thinking-mode
-// https://platform.moonshot.cn/docs/guide/use-kimi-k2-thinking-model#%E5%A4%9A%E6%AD%A5%E5%B7%A5%E5%85%B7%E8%B0%83%E7%94%A8
 /** @deprecated No longer used. */
 const INTERLEAVED_THINKING_MODEL_REGEX =
   /minimax-m2(.(\d+))?(?:-[\w-]+)?|mimo-v2-flash|glm-5(?:.\d+)?(?:-[\w-]+)?|glm-4.(\d+)(?:-[\w-]+)?|kimi-k2-thinking?|kimi-k2\.[56](?:-[\w-]+)?$/i
 
 /**
- * Determines whether the given model supports interleaved thinking.
- *
  * @deprecated No longer used.
- * @param model - The model object to check.
- * @returns `true` if the model's ID matches the interleaved thinking model pattern; otherwise, `false`.
  */
 export const isInterleavedThinkingModel = (model: Model) => {
   const modelId = getLowerBaseModelName(model.id)

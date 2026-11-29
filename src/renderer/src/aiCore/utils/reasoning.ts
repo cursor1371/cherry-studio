@@ -11,21 +11,30 @@ import {
   GEMINI_FLASH_MODEL_REGEX,
   getModelSupportedReasoningEffortOptions,
   isClaude46SeriesModel,
+  isClaudeMythosPreviewModel,
   isDeepSeekHybridInferenceModel,
   isDeepSeekV4PlusModel,
   isDoubaoSeed18Model,
   isDoubaoSeedAfter251015,
   isDoubaoThinkingAutoModel,
   isGemini3ThinkingTokenModel,
+  isGemini37PlusFlashModel,
+  isGemini4OrNewerModel,
+  isGemini4XhighModel,
+  isGPT6FamilyModel,
   isGrok4FastReasoningModel,
+  isGrok45OrNewerModel,
   isHostedGemma4ThinkingModel,
   isKimiK27CodeModel,
   isMiniMaxM3Model,
   isMiniMaxReasoningModel,
+  isMuseMaxEffortModel,
+  isMuseReasoningModel,
   isOpenAIDeepResearchModel,
   isOpenAIModel,
   isOpenAIOpenWeightModel,
   isOpenAIReasoningModel,
+  isQwen4PlusModel,
   isQwen35to39Model,
   isQwenAlwaysThinkModel,
   isQwenReasoningModel,
@@ -43,7 +52,9 @@ import {
   isSupportedThinkingTokenModel,
   isSupportedThinkingTokenQwenModel,
   isSupportedThinkingTokenZhipuModel,
-  isSupportNoneReasoningEffortModel
+  isSupportNoneReasoningEffortModel,
+  isZhipuGLM52Model,
+  isZhipuGLM53PlusModel
 } from '@renderer/config/models'
 import { getStoreSetting } from '@renderer/hooks/useSettings'
 import { getAssistantSettings, getProviderByModel } from '@renderer/services/AssistantService'
@@ -90,6 +101,22 @@ type ReasoningEffortOptionalParams = {
   // Add any other potential reasoning-related keys here if they exist
 }
 
+function mapQwen4ReasoningEffort(effort: ReasoningEffortOption): OpenAIReasoningEffort | undefined {
+  switch (effort) {
+    case 'minimal':
+    case 'low':
+      return 'low'
+    case 'medium':
+    case 'high':
+      return 'high'
+    case 'xhigh':
+    case 'max':
+      return 'xhigh'
+    default:
+      return undefined
+  }
+}
+
 // The function is only for generic provider. May extract some logics to independent provider
 export function getReasoningEffort(assistant: Assistant, model: Model): ReasoningEffortOptionalParams {
   const provider = getProviderByModel(model)
@@ -102,7 +129,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     return {}
   }
 
-  // MiniMax models need explicit thinking control. M3 only accepts 'adaptive' | 'disabled'
+  // MiniMax models need explicit thinking control. M3+ only accepts 'adaptive' | 'disabled'
   // on the OpenAI-compatible endpoint; M1/M2.x use 'enabled'. Without this, M3 cannot be turned off.
   if (isMiniMaxReasoningModel(model)) {
     const reasoningEffort = assistant?.settings?.reasoning_effort
@@ -153,6 +180,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
         if (isKimiK27CodeModel(model)) return {}
         return { chat_template_kwargs: { thinking: false } }
       } else if (isSupportedThinkingTokenZhipuModel(model)) {
+        if (isZhipuGLM53PlusModel(model)) return {}
         return { chat_template_kwargs: { enable_thinking: false } }
       }
     }
@@ -163,12 +191,13 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
         (isSupportedThinkingTokenQwenModel(model) || isSupportedThinkingTokenHunyuanModel(model))) ||
       (provider.id === SystemProviderIds.dashscope &&
         (isDeepSeekHybridInferenceModel(model) ||
-          isSupportedThinkingTokenZhipuModel(model) ||
+          (isSupportedThinkingTokenZhipuModel(model) && !isZhipuGLM53PlusModel(model)) ||
           // kimi-k2.7-code is always-think: never emit enable_thinking: false for it.
           (isSupportedThinkingTokenKimiModel(model) && !isKimiK27CodeModel(model)))) ||
       // SiliconFlow uses enable_thinking for DeepSeek and Zhipu models, same as positive path
       (provider.id === SystemProviderIds.silicon &&
-        (isDeepSeekHybridInferenceModel(model) || isSupportedThinkingTokenZhipuModel(model)))
+        (isDeepSeekHybridInferenceModel(model) ||
+          (isSupportedThinkingTokenZhipuModel(model) && !isZhipuGLM53PlusModel(model))))
     ) {
       return { enable_thinking: false }
     }
@@ -180,7 +209,11 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
 
     // gemini
     if (isSupportedThinkingTokenGeminiModel(model)) {
-      if (GEMINI_FLASH_MODEL_REGEX.test(model.id)) {
+      if (
+        GEMINI_FLASH_MODEL_REGEX.test(model.id) &&
+        !isGemini37PlusFlashModel(model) &&
+        !isGemini4OrNewerModel(model)
+      ) {
         return {
           extra_body: {
             google: {
@@ -199,7 +232,8 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     // use thinking, doubao, zhipu, etc.
     if (
       isSupportedThinkingTokenDoubaoModel(model) ||
-      isSupportedThinkingTokenZhipuModel(model) ||
+      // GLM-5.3+ rejects { type: 'disabled' } with an API error.
+      (isSupportedThinkingTokenZhipuModel(model) && !isZhipuGLM53PlusModel(model)) ||
       isSupportedThinkingTokenMiMoModel(model) ||
       // kimi-k2.7-code is always-think: cannot be disabled, so skip the
       // "send {type:'disabled'}" branch. Same rationale as the k2.7-code
@@ -224,7 +258,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
       return {}
     }
 
-    // GPT 5.1, GPT 5.2, or newer
+    // GPT 5.1, GPT 5.2, or newer GPT-5.x
     if (isSupportNoneReasoningEffortModel(model)) {
       return {
         reasoningEffort: 'none'
@@ -380,27 +414,23 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     return {}
   }
 
-  // DeepSeek V4+ models support reasoning_effort: "high" | "max" alongside thinking control.
-  // UI uses "xhigh" which maps to API's "max"; all other effort levels map to "high".
+  // DeepSeek V4+ models support reasoning_effort: "none" | "low" | "high" | "max" alongside thinking control.
+  // Legacy "xhigh" settings are mapped to "max" for backward compatibility.
   //
   // Emit BOTH casings so the value survives whichever AI SDK serializes the request:
   //   - Official @ai-sdk/deepseek (patched) reads snake_case `reasoning_effort` and ignores camelCase.
   //   - @ai-sdk/openai-compatible drops snake_case (overwrites it to undefined) and only honors
   //     camelCase `reasoningEffort`, which it re-serializes back to `reasoning_effort` in the request body.
-  // The two keys never conflict: deepseek strips the camelCase one, openai-compatible's camelCase value
-  // overwrites the snake_case one with the same value. See https://github.com/CherryHQ/cherry-studio/issues/15824
-  //
-  // ARCHITECTURAL DEBT: this dual-emit only exists because this function is reused by a provider it
-  // was never meant to serve. Per the header comment, getReasoningEffort is the *generic*
-  // (openai-compatible) builder, so on its own this branch should return camelCase `reasoningEffort`
-  // ONLY. The snake_case requirement leaks in from the official `deepseek` provider, which uses the
-  // dedicated @ai-sdk/deepseek serializer (snake_case) rather than openai-compatible, yet still routes
-  // through this generic builder (buildProviderOptions' 'deepseek' case falls to buildGenericProviderOptions).
-  // The right fix is a provider-specific getDeepSeekReasoningParams — mirroring the existing
-  // getOpenAIReasoningParams / getAnthropicReasoningParams / getGeminiReasoningParams split — after which
-  // this branch can drop snake_case. Tracked for the v2 provider-dispatch refactor.
   if (isDeepSeekV4PlusModel(model)) {
-    const effort = (reasoningEffort === 'xhigh' ? 'max' : 'high') as OpenAIReasoningEffort
+    const deepSeekEffortMap: Partial<Record<ReasoningEffortOption, OpenAIReasoningEffort>> = {
+      minimal: 'low',
+      low: 'low',
+      medium: 'high',
+      high: 'high',
+      xhigh: 'max',
+      max: 'max'
+    }
+    const effort = deepSeekEffortMap[reasoningEffort] ?? 'high'
     return {
       thinking: { type: 'enabled' as const },
       reasoning_effort: effort,
@@ -477,8 +507,14 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
 
   // https://help.aliyun.com/zh/model-studio/deep-thinking
   if (provider.id === SystemProviderIds.dashscope) {
-    // For dashscope: Qwen, DeepSeek, and GLM models use enable_thinking to control thinking
-    // No effort, only on/off
+    if (isQwen4PlusModel(model)) {
+      const qwen4Effort = mapQwen4ReasoningEffort(reasoningEffort)
+      return {
+        enable_thinking: true,
+        ...(qwen4Effort ? { reasoningEffort: qwen4Effort } : { thinking_budget: budgetTokens })
+      }
+    }
+    // For dashscope: Qwen3, DeepSeek, and GLM models use enable_thinking to control thinking
     if (
       isQwenReasoningModel(model) ||
       isSupportedThinkingTokenZhipuModel(model) ||
@@ -486,7 +522,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     ) {
       // kimi-k2.7-code is always-think: skip enable_thinking/thinking_budget shape,
       // which Moonshot's upstream does not accept. Falls through to the
-      // generic positive branch at line ~630 which emits {thinking:{type:'enabled'}}.
+      // generic positive branch below which emits {thinking:{type:'enabled'}}.
       if (isKimiK27CodeModel(model)) return {}
       return {
         enable_thinking: true,
@@ -503,6 +539,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
         adjustedReasoningEffort = 'low'
         break
       case 'xhigh':
+      case 'max':
         adjustedReasoningEffort = 'high'
         break
       case 'auto':
@@ -524,6 +561,13 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     const supportEnableThinking = isSupportEnableThinkingProvider(provider)
     const enableThinkingConfig = isQwenAlwaysThinkModel(model) ? {} : { enable_thinking: true }
     if (supportEnableThinking) {
+      if (isQwen4PlusModel(model)) {
+        const qwen4Effort = mapQwen4ReasoningEffort(reasoningEffort)
+        return {
+          ...enableThinkingConfig,
+          ...(qwen4Effort ? { reasoningEffort: qwen4Effort } : { thinking_budget: budgetTokens })
+        }
+      }
       return {
         ...enableThinkingConfig,
         thinking_budget: budgetTokens
@@ -545,7 +589,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     }
   }
 
-  // Grok models/Perplexity models/OpenAI models, use reasoning_effort
+  // Grok models/Perplexity models/OpenAI models/Muse models, use reasoning_effort
   if (isSupportedReasoningEffortModel(model)) {
     // 检查模型是否支持所选选项
     const supportedOptions = getModelSupportedReasoningEffortOptions(model)?.filter((option) => option !== 'default')
@@ -570,8 +614,18 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
   if (isSupportedThinkingTokenGeminiModel(model)) {
     // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#openai_compatibility
     if (isGemini3ThinkingTokenModel(model)) {
+      let effort: OpenAIReasoningEffort = reasoningEffort === 'max' ? 'xhigh' : reasoningEffort
+      if (
+        effort === 'minimal' &&
+        (modelId.includes('pro') || isGemini4OrNewerModel(model) || isGemini37PlusFlashModel(model))
+      ) {
+        effort = 'low'
+      }
+      if (effort === 'xhigh' && !isGemini4XhighModel(model)) {
+        effort = 'high'
+      }
       return {
-        reasoningEffort
+        reasoningEffort: effort
       }
     }
     if (reasoningEffort === 'auto') {
@@ -629,6 +683,21 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     if (provider.id === SystemProviderIds.cerebras) {
       return {}
     }
+    if (isZhipuGLM53PlusModel(model) || isZhipuGLM52Model(model)) {
+      const glmEffortMap: Partial<Record<ReasoningEffortOption, OpenAIReasoningEffort>> = {
+        minimal: 'low',
+        low: 'low',
+        medium: 'high',
+        high: 'high',
+        xhigh: 'max',
+        max: 'max'
+      }
+      const effort = glmEffortMap[reasoningEffort]
+      return {
+        thinking: { type: 'enabled' },
+        ...(effort ? { reasoningEffort: effort } : {})
+      }
+    }
     return { thinking: { type: 'enabled' } }
   }
 
@@ -661,8 +730,16 @@ export function getOpenAIReasoningParams(
     return {}
   }
 
+  if (reasoningEffort === 'none' && (isGPT6FamilyModel(model) || isMuseReasoningModel(model))) {
+    return {}
+  }
+
   if (isOpenAIDeepResearchModel(model) || reasoningEffort === 'auto') {
     reasoningEffort = 'medium'
+  }
+
+  if (reasoningEffort === 'max' && isMuseReasoningModel(model) && !isMuseMaxEffortModel(model)) {
+    reasoningEffort = 'xhigh'
   }
 
   // 非OpenAI模型，但是Provider类型是responses/azure openai的情况
@@ -738,16 +815,12 @@ function getFallbackBudgetTokens(reasoningEffort: string | undefined): number {
  * Extracted from AnthropicAPIClient logic.
  *
  * Returns different parameter shapes depending on the model:
- * - **Claude Opus 4.7+**: `{ thinking: { type: 'adaptive', display: 'summarized' }, effort?: 'low' | 'medium' | 'high' | 'xhigh' }`
- *   Uses the new adaptive thinking API with effort-based control.
+ * - **Claude Opus 4.7+ & Claude 5+**: `{ thinking: { type: 'adaptive', display: 'summarized' }, effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' }`
+ *   (Mythos Preview maps 'xhigh' to 'max' per API support).
  * - **Claude 4.6**: `{ thinking: { type: 'adaptive' }, effort: 'low' | 'medium' | 'high' | 'max' }`
- *   Uses the new adaptive thinking API with effort-based control.
  * - **Other Claude models** (4.0, 4.1, 4.5, etc.): `{ thinking: { type: 'enabled', budgetTokens: number } }`
- *   Uses the classic thinking API with explicit token budget.
  * - **Non-Anthropic models served via the Claude-compatible endpoint** (Kimi, MiniMax,
  *   DeepSeek V4+, etc.): `{ thinking: { type: 'enabled', budgetTokens: number }, sendReasoning: true, effort? }`
- *   `sendReasoning: true` ensures reasoning output is streamed back to the UI.
- *   `effort` is only added for DeepSeek V4+ (`high` | `xhigh` → `high` | `max`).
  */
 export function getAnthropicReasoningParams(
   assistant: Assistant,
@@ -768,9 +841,8 @@ export function getAnthropicReasoningParams(
   }
 
   if (reasoningEffort === 'none') {
-    // kimi-k2.7-code is always-think: cannot be disabled, so skip the generic
-    // {type:'disabled'} early-return and let the default-on branch below handle it.
-    if (isKimiK27CodeModel(model)) return {}
+    // Always-think models cannot be disabled; skip {type:'disabled'} so upstream keeps default thinking on.
+    if (isKimiK27CodeModel(model) || isZhipuGLM53PlusModel(model)) return {}
     return {
       thinking: {
         type: 'disabled'
@@ -780,7 +852,7 @@ export function getAnthropicReasoningParams(
 
   // Claude reasoning parameters
   if (isSupportedThinkingTokenClaudeModel(model)) {
-    // Claude Opus 4.7+: adaptive thinking + native 'xhigh' effort.
+    // Claude Opus 4.7+ and Claude 5+: adaptive thinking + native 'xhigh' / 'max' effort.
     // Also requires thinking.display: 'summarized' — API defaults to 'omitted'
     // (no reasoning text in response), which would break Cherry's thinking UI.
     if (isSupportAdaptiveThinkingClaudeModel(model)) {
@@ -791,9 +863,11 @@ export function getAnthropicReasoningParams(
         low: 'low',
         medium: 'medium',
         high: 'high',
-        xhigh: 'xhigh'
+        xhigh: 'xhigh',
+        max: 'max'
       } as const satisfies Record<Exclude<ReasoningEffortOption, 'none'>, AnthropicProviderOptions['effort']>
-      const effort = effort47Map[reasoningEffort]
+      const rawEffort = effort47Map[reasoningEffort]
+      const effort = rawEffort === 'xhigh' && isClaudeMythosPreviewModel(model) ? 'max' : rawEffort
       const thinking = { type: 'adaptive', display: 'summarized' } as const
       return effort ? { thinking, effort } : { thinking }
     }
@@ -801,12 +875,6 @@ export function getAnthropicReasoningParams(
     // Claude 4.6 uses adaptive thinking + effort parameters
     // Map reasoningEffort to Claude 4.6 supported effort values
     if (isClaude46SeriesModel(model)) {
-      // Claude 4.6 supports: low, medium, high, max
-      // Mapping rules: default/none -> no effort (uses default high)
-      //                minimal/low -> low
-      //                medium -> medium
-      //                high -> high
-      //                xhigh -> max
       const effortMap = {
         default: undefined,
         auto: undefined,
@@ -814,7 +882,8 @@ export function getAnthropicReasoningParams(
         low: 'low',
         medium: 'medium',
         high: 'high',
-        xhigh: 'max'
+        xhigh: 'max',
+        max: 'max'
       } as const satisfies Record<Exclude<ReasoningEffortOption, 'none'>, AnthropicProviderOptions['effort']>
       const effort = effortMap[reasoningEffort]
       return effort ? { thinking: { type: 'adaptive' }, effort } : { thinking: { type: 'adaptive' } }
@@ -831,7 +900,7 @@ export function getAnthropicReasoningParams(
       }
     }
   } else {
-    // MiniMax M3 via Anthropic endpoint: adaptive / disabled, no budgetTokens.
+    // MiniMax M3+ via Anthropic endpoint: adaptive / disabled, no budgetTokens.
     // reasoningEffort === 'none' is already handled by the early return above.
     if (isMiniMaxM3Model(model)) {
       return { thinking: { type: 'adaptive' }, sendReasoning: true }
@@ -840,7 +909,7 @@ export function getAnthropicReasoningParams(
       // M2.x: thinking cannot be turned off per official docs.
       return {}
     }
-    // 其他使用claude端點的模型，比如Kimi等等
+    // 其他使用claude端点的模型，比如Kimi等等
     const { maxTokens } = getAssistantSettings(assistant)
     // kimi-k2.7-code is always-think: per official docs, only `{type:'enabled'}`
     // is accepted — no `budget_tokens`. Skip the budget-emitting path.
@@ -856,15 +925,14 @@ export function getAnthropicReasoningParams(
       sendReasoning: true
     }
     // https://api-docs.deepseek.com/guides/thinking_mode
-    // DeepSeek V4+ exposes only 'high' and 'xhigh' as user-facing effort levels
-    // (see MODEL_SUPPORTED_REASONING_EFFORT.deepseek_v4); default/none are already
-    // short-circuited earlier in this function. The explicit map avoids silently
-    // downgrading future levels (low/medium/auto) to 'high' — unmapped values are
-    // simply omitted so callers fall back to API defaults instead.
     if (isDeepSeekV4PlusModel(model)) {
       const deepSeekV4EffortMap = {
+        minimal: 'low',
+        low: 'low',
+        medium: 'high',
         high: 'high',
-        xhigh: 'max'
+        xhigh: 'max',
+        max: 'max'
       } as const
       const effort = deepSeekV4EffortMap[reasoningEffort as keyof typeof deepSeekV4EffortMap]
       if (effort) {
@@ -894,8 +962,10 @@ function mapToGeminiThinkingLevel(reasoningEffort: ReasoningEffortOption): Googl
     case 'medium':
       return 'medium'
     case 'high':
-    case 'xhigh':
       return 'high'
+    case 'xhigh':
+    case 'max':
+      return 'xhigh'
     default:
       // Enforce all possible values are handled
       reasoningEffort satisfies never
@@ -930,7 +1000,7 @@ export function getGeminiReasoningParams(
     // Hosted Gemma 4 does not expose a distinct hard-off mode on the Gemini API.
     // We only surface minimal/high in the UI and collapse legacy or unexpected
     // `none` inputs to `minimal` for compatibility.
-    const isHighThinking = reasoningEffort === 'high' || reasoningEffort === 'xhigh'
+    const isHighThinking = reasoningEffort === 'high' || reasoningEffort === 'xhigh' || reasoningEffort === 'max'
     thinkingLevel = isHighThinking ? 'high' : 'minimal'
 
     return {
@@ -944,13 +1014,21 @@ export function getGeminiReasoningParams(
   // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#new_api_features_in_gemini_3
   if (isGemini3ThinkingTokenModel(model)) {
     thinkingLevel = mapToGeminiThinkingLevel(reasoningEffort)
-    if (thinkingLevel === 'minimal' && getLowerBaseModelName(model.id).includes('pro')) {
+    if (
+      thinkingLevel === 'minimal' &&
+      (getLowerBaseModelName(model.id).includes('pro') ||
+        isGemini4OrNewerModel(model) ||
+        isGemini37PlusFlashModel(model))
+    ) {
       thinkingLevel = 'low'
+    }
+    if (thinkingLevel === 'xhigh' && !isGemini4XhighModel(model)) {
+      thinkingLevel = 'high'
     }
   }
 
   if (thinkingLevel !== null) {
-    // Gemini 3 branch. thinkingLevel can be undefined (auto) or a specific level.
+    // Gemini 3 / 4 branch. thinkingLevel can be undefined (auto) or a specific level.
     return {
       thinkingConfig: {
         includeThoughts,
@@ -1012,6 +1090,20 @@ export function getXAIReasoningParams(
   const { reasoning_effort: reasoningEffort } = getAssistantSettings(assistant)
   if (!reasoningEffort || reasoningEffort === 'default') return {}
 
+  if (isGrok45OrNewerModel(model)) {
+    switch (reasoningEffort) {
+      case 'low':
+      case 'medium':
+      case 'high':
+      case 'xhigh':
+        return { reasoningEffort }
+      case 'max':
+        return { reasoningEffort: 'xhigh' }
+      default:
+        return {}
+    }
+  }
+
   if (isGrok43) {
     switch (reasoningEffort) {
       case 'none':
@@ -1034,6 +1126,7 @@ export function getXAIReasoningParams(
     case 'high':
       return { reasoningEffort }
     case 'xhigh':
+    case 'max':
       return { reasoningEffort: 'high' }
     default:
       return {}
@@ -1070,9 +1163,9 @@ export function getBedrockReasoningParams(
     return {}
   }
 
-  // Claude 4.6 / Opus 4.7+ use adaptive thinking + maxReasoningEffort.
-  // Bedrock's maxReasoningEffort enum doesn't yet include 'xhigh', so Opus 4.7+ xhigh
-  // falls back to 'max' here (matches the 4.6 mapping).
+  // Claude 4.6 / Opus 4.7+ / Claude 5+ use adaptive thinking + maxReasoningEffort.
+  // Bedrock's maxReasoningEffort enum doesn't yet include 'xhigh', so 'xhigh' and 'max'
+  // both map to 'max' here.
   if (isClaude46SeriesModel(model) || isSupportAdaptiveThinkingClaudeModel(model)) {
     const effortMap = {
       auto: undefined,
@@ -1080,7 +1173,8 @@ export function getBedrockReasoningParams(
       low: 'low',
       medium: 'medium',
       high: 'high',
-      xhigh: 'max'
+      xhigh: 'max',
+      max: 'max'
     } as const satisfies Record<
       Exclude<ReasoningEffortOption, 'none' | 'default'>,
       NonNullable<BedrockProviderOptions['reasoningConfig']>['maxReasoningEffort']
@@ -1156,7 +1250,7 @@ export function getCustomParameters(assistant: Assistant): Record<string, any> {
         [param.name]: param.value
       }
     }, {}) || {}
-  )
+  }
 }
 
 /**

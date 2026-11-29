@@ -1,50 +1,102 @@
 diff --git a/dist/index.d.mts b/dist/index.d.mts
-index 189db002d116a9aef1d33ee2060199a5a27997df..ec8e7c2505d026e2405a6b70dcc2eb8774581db9 100644
+index 189db002d116a9aef1d33ee2060199a5a27997df..a5923632e21f29c35a93a7de49f8392b070ba540 100644
 --- a/dist/index.d.mts
 +++ b/dist/index.d.mts
-@@ -64,6 +64,7 @@ type XaiResponsesModelId = 'grok-4-1-fast-reasoning' | 'grok-4-1-fast-non-reason
+@@ -6,8 +6,11 @@ import { FetchFunction } from '@ai-sdk/provider-utils';
+ type XaiChatModelId = 'grok-4-1-fast-reasoning' | 'grok-4-1-fast-non-reasoning' | 'grok-4-fast-non-reasoning' | 'grok-4-fast-reasoning' | 'grok-4.20-0309-non-reasoning' | 'grok-4.20-0309-reasoning' | 'grok-4.20-multi-agent-0309' | 'grok-code-fast-1' | 'grok-4' | 'grok-4-0709' | 'grok-4-latest' | 'grok-3' | 'grok-3-latest' | 'grok-3-mini' | 'grok-3-mini-latest' | (string & {});
+ declare const xaiLanguageModelChatOptions: z.ZodObject<{
+     reasoningEffort: z.ZodOptional<z.ZodEnum<{
++        none: "none";
+         low: "low";
++        medium: "medium";
+         high: "high";
++        xhigh: "xhigh";
+     }>>;
+     logprobs: z.ZodOptional<z.ZodBoolean>;
+     topLogprobs: z.ZodOptional<z.ZodNumber>;
+@@ -64,9 +67,11 @@ type XaiResponsesModelId = 'grok-4-1-fast-reasoning' | 'grok-4-1-fast-non-reason
   */
  declare const xaiLanguageModelResponsesOptions: z.ZodObject<{
      reasoningEffort: z.ZodOptional<z.ZodEnum<{
 +        none: "none";
          low: "low";
-         high: "high";
+-        high: "high";
          medium: "medium";
++        high: "high";
++        xhigh: "xhigh";
+     }>>;
+     logprobs: z.ZodOptional<z.ZodBoolean>;
+     topLogprobs: z.ZodOptional<z.ZodNumber>;
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 189db002d116a9aef1d33ee2060199a5a27997df..ec8e7c2505d026e2405a6b70dcc2eb8774581db9 100644
+index 189db002d116a9aef1d33ee2060199a5a27997df..a5923632e21f29c35a93a7de49f8392b070ba540 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
-@@ -64,6 +64,7 @@ type XaiResponsesModelId = 'grok-4-1-fast-reasoning' | 'grok-4-1-fast-non-reason
+@@ -6,8 +6,11 @@ import { FetchFunction } from '@ai-sdk/provider-utils';
+ type XaiChatModelId = 'grok-4-1-fast-reasoning' | 'grok-4-1-fast-non-reasoning' | 'grok-4-fast-non-reasoning' | 'grok-4-fast-reasoning' | 'grok-4.20-0309-non-reasoning' | 'grok-4.20-0309-reasoning' | 'grok-4.20-multi-agent-0309' | 'grok-code-fast-1' | 'grok-4' | 'grok-4-0709' | 'grok-4-latest' | 'grok-3' | 'grok-3-latest' | 'grok-3-mini' | 'grok-3-mini-latest' | (string & {});
+ declare const xaiLanguageModelChatOptions: z.ZodObject<{
+     reasoningEffort: z.ZodOptional<z.ZodEnum<{
++        none: "none";
+         low: "low";
++        medium: "medium";
+         high: "high";
++        xhigh: "xhigh";
+     }>>;
+     logprobs: z.ZodOptional<z.ZodBoolean>;
+     topLogprobs: z.ZodOptional<z.ZodNumber>;
+@@ -64,9 +67,11 @@ type XaiResponsesModelId = 'grok-4-1-fast-reasoning' | 'grok-4-1-fast-non-reason
   */
  declare const xaiLanguageModelResponsesOptions: z.ZodObject<{
      reasoningEffort: z.ZodOptional<z.ZodEnum<{
 +        none: "none";
          low: "low";
-         high: "high";
+-        high: "high";
          medium: "medium";
++        high: "high";
++        xhigh: "xhigh";
+     }>>;
+     logprobs: z.ZodOptional<z.ZodBoolean>;
+     topLogprobs: z.ZodOptional<z.ZodNumber>;
 diff --git a/dist/index.js b/dist/index.js
-index 70ebc50a4122d8be59e52302318b2d9b46ff8283..4b33aba56b540cf128b39e8b3be7fbd78628d405 100644
+index 70ebc50a4122d8be59e52302318b2d9b46ff8283..2e17c9451b1c30ca4b19feb8e46746899b6908ed 100644
 --- a/dist/index.js
 +++ b/dist/index.js
+@@ -246,7 +246,7 @@ var searchSourceSchema = import_v4.z.discriminatedUnion("type", [
+   rssSourceSchema
+ ]);
+ var xaiLanguageModelChatOptions = import_v4.z.object({
+-  reasoningEffort: import_v4.z.enum(["low", "high"]).optional(),
++  reasoningEffort: import_v4.z.enum(["none", "low", "medium", "high", "xhigh"]).optional(),
+   logprobs: import_v4.z.boolean().optional(),
+   topLogprobs: import_v4.z.number().int().min(0).max(8).optional(),
+   /**
 @@ -1702,7 +1702,7 @@ var xaiLanguageModelResponsesOptions = import_v47.z.object({
     * Constrains how hard a reasoning model thinks before responding.
     * Possible values are `low` (uses fewer reasoning tokens), `medium` and `high` (uses more reasoning tokens).
     */
 -  reasoningEffort: import_v47.z.enum(["low", "medium", "high"]).optional(),
-+  reasoningEffort: import_v47.z.enum(["none", "low", "medium", "high"]).optional(),
++  reasoningEffort: import_v47.z.enum(["none", "low", "medium", "high", "xhigh"]).optional(),
    logprobs: import_v47.z.boolean().optional(),
    topLogprobs: import_v47.z.number().int().min(0).max(8).optional(),
    /**
 diff --git a/dist/index.mjs b/dist/index.mjs
-index f3978c488e067c34f9bc1f4a9a80f10c8f3978f1..7b079a5285db62669a50804221a5fb00baaa9115 100644
+index f3978c488e067c34f9bc1f4a9a80f10c8f3978f1..7f3a346dc3b0c40c0b36d1bc6166e84e761befbf 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
+@@ -230,7 +230,7 @@ var searchSourceSchema = z.discriminatedUnion("type", [
+   rssSourceSchema
+ ]);
+ var xaiLanguageModelChatOptions = z.object({
+-  reasoningEffort: z.enum(["low", "high"]).optional(),
++  reasoningEffort: z.enum(["none", "low", "medium", "high", "xhigh"]).optional(),
+   logprobs: z.boolean().optional(),
+   topLogprobs: z.number().int().min(0).max(8).optional(),
+   /**
 @@ -1705,7 +1705,7 @@ var xaiLanguageModelResponsesOptions = z7.object({
     * Constrains how hard a reasoning model thinks before responding.
     * Possible values are `low` (uses fewer reasoning tokens), `medium` and `high` (uses more reasoning tokens).
     */
 -  reasoningEffort: z7.enum(["low", "medium", "high"]).optional(),
-+  reasoningEffort: z7.enum(["none", "low", "medium", "high"]).optional(),
++  reasoningEffort: z7.enum(["none", "low", "medium", "high", "xhigh"]).optional(),
    logprobs: z7.boolean().optional(),
    topLogprobs: z7.number().int().min(0).max(8).optional(),
    /**

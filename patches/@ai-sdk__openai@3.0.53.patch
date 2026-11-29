@@ -1,7 +1,57 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 7317931f93ec5ecac543dd73687d5cd317d021ec..4345295ae42bcc0bc598cb113d4d04476e8de2cb 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -9,7 +9,7 @@ declare const openaiLanguageModelChatOptions: _ai_sdk_provider_utils.LazySchema<
+     logprobs?: number | boolean | undefined;
+     parallelToolCalls?: boolean | undefined;
+     user?: string | undefined;
+-    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | undefined;
++    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | undefined;
+     maxCompletionTokens?: number | undefined;
+     store?: boolean | undefined;
+     metadata?: Record<string, string> | undefined;
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 7317931f93ec5ecac543dd73687d5cd317d021ec..4345295ae42bcc0bc598cb113d4d04476e8de2cb 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -9,7 +9,7 @@ declare const openaiLanguageModelChatOptions: _ai_sdk_provider_utils.LazySchema<
+     logprobs?: number | boolean | undefined;
+     parallelToolCalls?: boolean | undefined;
+     user?: string | undefined;
+-    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | undefined;
++    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | undefined;
+     maxCompletionTokens?: number | undefined;
+     store?: boolean | undefined;
+     metadata?: Record<string, string> | undefined;
 diff --git a/dist/index.js b/dist/index.js
-index 1c78d6f..a81c976 100644
+index 1c78d6f13caed5cbfa034d86f5e51729d540a1ba..72ab8bb98a3aed84d62cb4024c1a7054ef025fca 100644
 --- a/dist/index.js
 +++ b/dist/index.js
+@@ -54,10 +54,10 @@ var openaiFailedResponseHandler = (0, import_provider_utils.createJsonErrorRespo
+ 
+ // src/openai-language-model-capabilities.ts
+ function getOpenAILanguageModelCapabilities(modelId) {
+-  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-nano") && !modelId.startsWith("gpt-5-chat") && !modelId.startsWith("gpt-5.4-nano") || modelId.startsWith("o3") || modelId.startsWith("o4-mini");
+-  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4");
++  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.startsWith("gpt-5-chat");
++  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-nano") && !modelId.includes("-chat") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId);
++  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-chat");
++  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4") || modelId.startsWith("gpt-5.5") || modelId.startsWith("gpt-5.6");
+   const systemMessageMode = isReasoningModel ? "developer" : "system";
+   return {
+     supportsFlexProcessing,
+@@ -502,7 +502,7 @@ var openaiLanguageModelChatOptions = (0, import_provider_utils4.lazySchema)(
+       /**
+        * Reasoning effort for reasoning models. Defaults to `medium`.
+        */
+-      reasoningEffort: import_v43.z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]).optional(),
++      reasoningEffort: import_v43.z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+       /**
+        * Maximum number of completion tokens to generate. Useful for reasoning models.
+        */
 @@ -1753,13 +1753,15 @@ var modelMaxImagesPerCall = {
    "gpt-image-1": 10,
    "gpt-image-1-mini": 10,
@@ -20,9 +70,33 @@ index 1c78d6f..a81c976 100644
  function hasDefaultResponseFormat(modelId) {
    return defaultResponseFormatPrefixes.some(
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 3dee885..441a6af 100644
+index 3dee8855a0cff4c2d5bef4ff1cb2a92a48bd8c4f..7a9f1f998c93cd86d55d2b827fef1d51a01915fb 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
+@@ -41,10 +41,10 @@ var openaiFailedResponseHandler = createJsonErrorResponseHandler({
+ 
+ // src/openai-language-model-capabilities.ts
+ function getOpenAILanguageModelCapabilities(modelId) {
+-  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-nano") && !modelId.startsWith("gpt-5-chat") && !modelId.startsWith("gpt-5.4-nano") || modelId.startsWith("o3") || modelId.startsWith("o4-mini");
+-  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4");
++  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.startsWith("gpt-5-chat");
++  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-nano") && !modelId.includes("-chat") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId);
++  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-chat");
++  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4") || modelId.startsWith("gpt-5.5") || modelId.startsWith("gpt-5.6");
+   const systemMessageMode = isReasoningModel ? "developer" : "system";
+   return {
+     supportsFlexProcessing,
+@@ -491,7 +491,7 @@ var openaiLanguageModelChatOptions = lazySchema2(
+       /**
+        * Reasoning effort for reasoning models. Defaults to `medium`.
+        */
+-      reasoningEffort: z3.enum(["none", "minimal", "low", "medium", "high", "xhigh"]).optional(),
++      reasoningEffort: z3.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+       /**
+        * Maximum number of completion tokens to generate. Useful for reasoning models.
+        */
 @@ -1768,13 +1768,15 @@ var modelMaxImagesPerCall = {
    "gpt-image-1": 10,
    "gpt-image-1-mini": 10,
@@ -40,10 +114,60 @@ index 3dee885..441a6af 100644
  ];
  function hasDefaultResponseFormat(modelId) {
    return defaultResponseFormatPrefixes.some(
+diff --git a/dist/internal/index.d.mts b/dist/internal/index.d.mts
+index aec2cf3f1b42f551936a322091477dbfdb2b085d..8b1e6cb4ca62d0312b4cb4e9cfe91bd845504b24 100644
+--- a/dist/internal/index.d.mts
++++ b/dist/internal/index.d.mts
+@@ -8,7 +8,7 @@ declare const openaiLanguageModelChatOptions: _ai_sdk_provider_utils.LazySchema<
+     logprobs?: number | boolean | undefined;
+     parallelToolCalls?: boolean | undefined;
+     user?: string | undefined;
+-    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | undefined;
++    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | undefined;
+     maxCompletionTokens?: number | undefined;
+     store?: boolean | undefined;
+     metadata?: Record<string, string> | undefined;
+diff --git a/dist/internal/index.d.ts b/dist/internal/index.d.ts
+index aec2cf3f1b42f551936a322091477dbfdb2b085d..8b1e6cb4ca62d0312b4cb4e9cfe91bd845504b24 100644
+--- a/dist/internal/index.d.ts
++++ b/dist/internal/index.d.ts
+@@ -8,7 +8,7 @@ declare const openaiLanguageModelChatOptions: _ai_sdk_provider_utils.LazySchema<
+     logprobs?: number | boolean | undefined;
+     parallelToolCalls?: boolean | undefined;
+     user?: string | undefined;
+-    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | undefined;
++    reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | undefined;
+     maxCompletionTokens?: number | undefined;
+     store?: boolean | undefined;
+     metadata?: Record<string, string> | undefined;
 diff --git a/dist/internal/index.js b/dist/internal/index.js
-index 27527ce..b359aa3 100644
+index 27527ce4b6c232e26c4bed988292d8fdd5dbbb5f..92b7ba9cf814dfe542b4630e5e039f04a782c4f6 100644
 --- a/dist/internal/index.js
 +++ b/dist/internal/index.js
+@@ -81,10 +81,10 @@ var openaiFailedResponseHandler = (0, import_provider_utils.createJsonErrorRespo
+ 
+ // src/openai-language-model-capabilities.ts
+ function getOpenAILanguageModelCapabilities(modelId) {
+-  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-nano") && !modelId.startsWith("gpt-5-chat") && !modelId.startsWith("gpt-5.4-nano") || modelId.startsWith("o3") || modelId.startsWith("o4-mini");
+-  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4");
++  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.startsWith("gpt-5-chat");
++  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-nano") && !modelId.includes("-chat") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId);
++  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-chat");
++  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4") || modelId.startsWith("gpt-5.5") || modelId.startsWith("gpt-5.6");
+   const systemMessageMode = isReasoningModel ? "developer" : "system";
+   return {
+     supportsFlexProcessing,
+@@ -529,7 +529,7 @@ var openaiLanguageModelChatOptions = (0, import_provider_utils4.lazySchema)(
+       /**
+        * Reasoning effort for reasoning models. Defaults to `medium`.
+        */
+-      reasoningEffort: import_v43.z.enum(["none", "minimal", "low", "medium", "high", "xhigh"]).optional(),
++      reasoningEffort: import_v43.z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+       /**
+        * Maximum number of completion tokens to generate. Useful for reasoning models.
+        */
 @@ -1780,13 +1780,15 @@ var modelMaxImagesPerCall = {
    "gpt-image-1": 10,
    "gpt-image-1-mini": 10,
@@ -62,9 +186,33 @@ index 27527ce..b359aa3 100644
  function hasDefaultResponseFormat(modelId) {
    return defaultResponseFormatPrefixes.some(
 diff --git a/dist/internal/index.mjs b/dist/internal/index.mjs
-index db50bed..04b9e17 100644
+index db50beda01459008c836cd5648e024340fe31e90..fd4b84bdf4f5c2b1c9d6a52bc900873a6ea33bce 100644
 --- a/dist/internal/index.mjs
 +++ b/dist/internal/index.mjs
+@@ -33,10 +33,10 @@ var openaiFailedResponseHandler = createJsonErrorResponseHandler({
+ 
+ // src/openai-language-model-capabilities.ts
+ function getOpenAILanguageModelCapabilities(modelId) {
+-  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-nano") && !modelId.startsWith("gpt-5-chat") && !modelId.startsWith("gpt-5.4-nano") || modelId.startsWith("o3") || modelId.startsWith("o4-mini");
+-  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || modelId.startsWith("gpt-5") && !modelId.startsWith("gpt-5-chat");
+-  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4");
++  const supportsFlexProcessing = modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.startsWith("gpt-5-chat");
++  const supportsPriorityProcessing = modelId.startsWith("gpt-4") || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-nano") && !modelId.includes("-chat") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId);
++  const isReasoningModel = modelId.startsWith("o1") || modelId.startsWith("o3") || modelId.startsWith("o4-mini") || /^o[5-9]/.test(modelId) || /^gpt-(?:[5-9]|\d{2,})/.test(modelId) && !modelId.includes("-chat");
++  const supportsNonReasoningParameters = modelId.startsWith("gpt-5.1") || modelId.startsWith("gpt-5.2") || modelId.startsWith("gpt-5.3") || modelId.startsWith("gpt-5.4") || modelId.startsWith("gpt-5.5") || modelId.startsWith("gpt-5.6");
+   const systemMessageMode = isReasoningModel ? "developer" : "system";
+   return {
+     supportsFlexProcessing,
+@@ -483,7 +483,7 @@ var openaiLanguageModelChatOptions = lazySchema2(
+       /**
+        * Reasoning effort for reasoning models. Defaults to `medium`.
+        */
+-      reasoningEffort: z3.enum(["none", "minimal", "low", "medium", "high", "xhigh"]).optional(),
++      reasoningEffort: z3.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+       /**
+        * Maximum number of completion tokens to generate. Useful for reasoning models.
+        */
 @@ -1760,13 +1760,15 @@ var modelMaxImagesPerCall = {
    "gpt-image-1": 10,
    "gpt-image-1-mini": 10,

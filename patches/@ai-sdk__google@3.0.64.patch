@@ -1,5 +1,31 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 952455d887aa10f839fc30ddc7e049315ae605a5..4c4b5933313b3918a8ad3568100b73e884a98267 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -17,7 +17,7 @@ declare const googleLanguageModelOptions: _ai_sdk_provider_utils.LazySchema<{
+     thinkingConfig?: {
+         thinkingBudget?: number | undefined;
+         includeThoughts?: boolean | undefined;
+-        thinkingLevel?: "minimal" | "low" | "medium" | "high" | undefined;
++        thinkingLevel?: "minimal" | "low" | "medium" | "high" | "xhigh" | undefined;
+     } | undefined;
+     cachedContent?: string | undefined;
+     structuredOutputs?: boolean | undefined;
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 952455d887aa10f839fc30ddc7e049315ae605a5..4c4b5933313b3918a8ad3568100b73e884a98267 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -17,7 +17,7 @@ declare const googleLanguageModelOptions: _ai_sdk_provider_utils.LazySchema<{
+     thinkingConfig?: {
+         thinkingBudget?: number | undefined;
+         includeThoughts?: boolean | undefined;
+-        thinkingLevel?: "minimal" | "low" | "medium" | "high" | undefined;
++        thinkingLevel?: "minimal" | "low" | "medium" | "high" | "xhigh" | undefined;
+     } | undefined;
+     cachedContent?: string | undefined;
+     structuredOutputs?: boolean | undefined;
 diff --git a/dist/index.js b/dist/index.js
-index d257090..e9cd53e 100644
+index d2570902773e88b05c5434fc2cdae9f4618a2aaf..4798b116b1be39ed782b505bcf1dab9aea354e79 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -698,7 +698,7 @@ function convertToGoogleGenerativeAIMessages(prompt, options) {
@@ -11,8 +37,30 @@ index d257090..e9cd53e 100644
  }
  
  // src/google-generative-ai-options.ts
+@@ -712,7 +712,7 @@ var googleLanguageModelOptions = (0, import_provider_utils5.lazySchema)(
+         thinkingBudget: import_v44.z.number().optional(),
+         includeThoughts: import_v44.z.boolean().optional(),
+         // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#thinking_level
+-        thinkingLevel: import_v44.z.enum(["minimal", "low", "medium", "high"]).optional()
++        thinkingLevel: import_v44.z.enum(["minimal", "low", "medium", "high", "xhigh"]).optional()
+       }).optional(),
+       /**
+        * Optional.
+@@ -858,9 +858,9 @@ function prepareTools({
+     "gemini-flash-lite-latest",
+     "gemini-pro-latest"
+   ].some((id) => id === modelId);
+-  const isGemini2orNewer = modelId.includes("gemini-2") || modelId.includes("gemini-3") || modelId.includes("nano-banana") || isLatest;
+-  const isGemini3orNewer = modelId.includes("gemini-3");
+-  const supportsFileSearch = modelId.includes("gemini-2.5") || modelId.includes("gemini-3");
++  const isGemini2orNewer = /gemini-(?:[2-9]|\d{2,})/.test(modelId) || modelId.includes("nano-banana") || isLatest;
++  const isGemini3orNewer = /gemini-(?:[3-9]|\d{2,})/.test(modelId);
++  const supportsFileSearch = /gemini-(?:2\.5|[3-9]|\d{2,})/.test(modelId);
+   if (tools == null) {
+     return { tools: void 0, toolConfig: void 0, toolWarnings };
+   }
 diff --git a/dist/index.mjs b/dist/index.mjs
-index b5f41bc..c75255d 100644
+index b5f41bc1af47c6f34b387657c77fd25458290a28..a6b9f1239d55c68aea12e3de79f714ea71c41b2c 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -704,7 +704,7 @@ function convertToGoogleGenerativeAIMessages(prompt, options) {
@@ -24,8 +72,30 @@ index b5f41bc..c75255d 100644
  }
  
  // src/google-generative-ai-options.ts
+@@ -718,7 +718,7 @@ var googleLanguageModelOptions = lazySchema4(
+         thinkingBudget: z4.number().optional(),
+         includeThoughts: z4.boolean().optional(),
+         // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#thinking_level
+-        thinkingLevel: z4.enum(["minimal", "low", "medium", "high"]).optional()
++        thinkingLevel: z4.enum(["minimal", "low", "medium", "high", "xhigh"]).optional()
+       }).optional(),
+       /**
+        * Optional.
+@@ -866,9 +866,9 @@ function prepareTools({
+     "gemini-flash-lite-latest",
+     "gemini-pro-latest"
+   ].some((id) => id === modelId);
+-  const isGemini2orNewer = modelId.includes("gemini-2") || modelId.includes("gemini-3") || modelId.includes("nano-banana") || isLatest;
+-  const isGemini3orNewer = modelId.includes("gemini-3");
+-  const supportsFileSearch = modelId.includes("gemini-2.5") || modelId.includes("gemini-3");
++  const isGemini2orNewer = /gemini-(?:[2-9]|\d{2,})/.test(modelId) || modelId.includes("nano-banana") || isLatest;
++  const isGemini3orNewer = /gemini-(?:[3-9]|\d{2,})/.test(modelId);
++  const supportsFileSearch = /gemini-(?:2\.5|[3-9]|\d{2,})/.test(modelId);
+   if (tools == null) {
+     return { tools: void 0, toolConfig: void 0, toolWarnings };
+   }
 diff --git a/dist/internal/index.js b/dist/internal/index.js
-index bfc039b..e239776 100644
+index bfc039bc76a43cd635dc5a87f6ed971caabbfae2..50a531a2b2a6d0a155ecf7ee6fde3d3828958683 100644
 --- a/dist/internal/index.js
 +++ b/dist/internal/index.js
 @@ -487,7 +487,7 @@ function convertToGoogleGenerativeAIMessages(prompt, options) {
@@ -37,8 +107,30 @@ index bfc039b..e239776 100644
  }
  
  // src/google-error.ts
+@@ -520,7 +520,7 @@ var googleLanguageModelOptions = (0, import_provider_utils3.lazySchema)(
+         thinkingBudget: import_v42.z.number().optional(),
+         includeThoughts: import_v42.z.boolean().optional(),
+         // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#thinking_level
+-        thinkingLevel: import_v42.z.enum(["minimal", "low", "medium", "high"]).optional()
++        thinkingLevel: import_v42.z.enum(["minimal", "low", "medium", "high", "xhigh"]).optional()
+       }).optional(),
+       /**
+        * Optional.
+@@ -666,9 +666,9 @@ function prepareTools({
+     "gemini-flash-lite-latest",
+     "gemini-pro-latest"
+   ].some((id) => id === modelId);
+-  const isGemini2orNewer = modelId.includes("gemini-2") || modelId.includes("gemini-3") || modelId.includes("nano-banana") || isLatest;
+-  const isGemini3orNewer = modelId.includes("gemini-3");
+-  const supportsFileSearch = modelId.includes("gemini-2.5") || modelId.includes("gemini-3");
++  const isGemini2orNewer = /gemini-(?:[2-9]|\d{2,})/.test(modelId) || modelId.includes("nano-banana") || isLatest;
++  const isGemini3orNewer = /gemini-(?:[3-9]|\d{2,})/.test(modelId);
++  const supportsFileSearch = /gemini-(?:2\.5|[3-9]|\d{2,})/.test(modelId);
+   if (tools == null) {
+     return { tools: void 0, toolConfig: void 0, toolWarnings };
+   }
 diff --git a/dist/internal/index.mjs b/dist/internal/index.mjs
-index ba71d04..8596000 100644
+index ba71d04483d95b4a2c6502530b38dd9f5003366e..20299591434e5d5ffabee8005d8feaffa92b4314 100644
 --- a/dist/internal/index.mjs
 +++ b/dist/internal/index.mjs
 @@ -470,7 +470,7 @@ function convertToGoogleGenerativeAIMessages(prompt, options) {
@@ -50,3 +142,25 @@ index ba71d04..8596000 100644
  }
  
  // src/google-error.ts
+@@ -507,7 +507,7 @@ var googleLanguageModelOptions = lazySchema2(
+         thinkingBudget: z2.number().optional(),
+         includeThoughts: z2.boolean().optional(),
+         // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#thinking_level
+-        thinkingLevel: z2.enum(["minimal", "low", "medium", "high"]).optional()
++        thinkingLevel: z2.enum(["minimal", "low", "medium", "high", "xhigh"]).optional()
+       }).optional(),
+       /**
+        * Optional.
+@@ -655,9 +655,9 @@ function prepareTools({
+     "gemini-flash-lite-latest",
+     "gemini-pro-latest"
+   ].some((id) => id === modelId);
+-  const isGemini2orNewer = modelId.includes("gemini-2") || modelId.includes("gemini-3") || modelId.includes("nano-banana") || isLatest;
+-  const isGemini3orNewer = modelId.includes("gemini-3");
+-  const supportsFileSearch = modelId.includes("gemini-2.5") || modelId.includes("gemini-3");
++  const isGemini2orNewer = /gemini-(?:[2-9]|\d{2,})/.test(modelId) || modelId.includes("nano-banana") || isLatest;
++  const isGemini3orNewer = /gemini-(?:[3-9]|\d{2,})/.test(modelId);
++  const supportsFileSearch = /gemini-(?:2\.5|[3-9]|\d{2,})/.test(modelId);
+   if (tools == null) {
+     return { tools: void 0, toolConfig: void 0, toolWarnings };
+   }

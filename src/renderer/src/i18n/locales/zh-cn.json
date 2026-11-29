@@ -948,7 +948,9 @@
         "off": "关闭",
         "off_description": "禁用推理",
         "xhigh": "穷究",
-        "xhigh_description": "超高强度推理"
+        "xhigh_description": "超高强度推理",
+        "max": "极限",
+        "max_description": "最大强度推理"
       },
       "regular_phrases": {
         "add": "添加短语",

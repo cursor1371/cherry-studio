@@ -371,7 +371,7 @@ describe('Claude & regional providers', () => {
     expect(isMiniMaxM3Model(createModel({ id: 'minimax-m3.1' }))).toBe(true)
     expect(isMiniMaxM3Model(createModel({ id: 'minimax-m3.5-pro' }))).toBe(true)
     expect(isMiniMaxM3Model(createModel({ id: 'minimax-m2.1' }))).toBe(false)
-    expect(isMiniMaxM3Model(createModel({ id: 'minimax-m30' }))).toBe(false)
+    expect(isMiniMaxM3Model(createModel({ id: 'minimax-m30' }))).toBe(true)
   })
 
   it('exposes controllable reasoning options for MiniMax-M3', () => {
@@ -523,41 +523,41 @@ describe('DeepSeek V4+ Models', () => {
   })
 
   describe('reasoning effort configuration', () => {
-    it('exposes high and xhigh as the only effort levels', () => {
-      expect(MODEL_SUPPORTED_REASONING_EFFORT.deepseek_v4).toEqual(['high', 'xhigh'])
+    it('exposes low, high, max as the effort levels', () => {
+      expect(MODEL_SUPPORTED_REASONING_EFFORT.deepseek_v4).toEqual(['low', 'high', 'max'])
     })
 
-    it('exposes default, none, high, xhigh as user-facing options', () => {
-      expect(MODEL_SUPPORTED_OPTIONS.deepseek_v4).toEqual(['default', 'none', 'high', 'xhigh'])
+    it('exposes default, none, low, high, max as user-facing options', () => {
+      expect(MODEL_SUPPORTED_OPTIONS.deepseek_v4).toEqual(['default', 'none', 'low', 'high', 'max'])
     })
 
     it('returns correct options from getModelSupportedReasoningEffortOptions for V4+ models', () => {
       expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'deepseek-v4', provider: 'deepseek' }))).toEqual(
-        ['default', 'none', 'high', 'xhigh']
+        ['default', 'none', 'low', 'high', 'max']
       )
       expect(
         getModelSupportedReasoningEffortOptions(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))
-      ).toEqual(['default', 'none', 'high', 'xhigh'])
+      ).toEqual(['default', 'none', 'low', 'high', 'max'])
       expect(
         getModelSupportedReasoningEffortOptions(createModel({ id: 'deepseek-v4-pro', provider: 'openrouter' }))
-      ).toEqual(['default', 'none', 'high', 'xhigh'])
+      ).toEqual(['default', 'none', 'low', 'high', 'max'])
       expect(
         getModelSupportedReasoningEffortOptions(
           createModel({ id: 'deepseek/deepseek-v4-flash:deepseek', provider: 'deepseek' })
         )
-      ).toEqual(['default', 'none', 'high', 'xhigh'])
+      ).toEqual(['default', 'none', 'low', 'high', 'max'])
       expect(
         getModelSupportedReasoningEffortOptions(
           createModel({ id: 'deepseek/deepseek-v4-pro:fireworks', provider: 'deepseek' })
         )
-      ).toEqual(['default', 'none', 'high', 'xhigh'])
+      ).toEqual(['default', 'none', 'low', 'high', 'max'])
       expect(
         getModelSupportedReasoningEffortOptions(
           createModel({ id: 'deepseek/deepseek-v4-pro:deepseek:together', provider: 'deepseek' })
         )
-      ).toEqual(['default', 'none', 'high', 'xhigh'])
+      ).toEqual(['default', 'none', 'low', 'high', 'max'])
       expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'deepseek-v5', provider: 'deepseek' }))).toEqual(
-        ['default', 'none', 'high', 'xhigh']
+        ['default', 'none', 'low', 'high', 'max']
       )
     })
   })
@@ -872,11 +872,14 @@ describe('getThinkModelType - Comprehensive Coverage', () => {
   })
 
   describe('GPT-5.x future sub-version fallback', () => {
-    it('should return gpt5_2 for future GPT-5.x models', () => {
+    it('should return gpt5_2 for future GPT-5.3~5.5 models', () => {
       expect(getThinkModelType(createModel({ id: 'gpt-5.3' }))).toBe('gpt5_2')
       expect(getThinkModelType(createModel({ id: 'gpt-5.4' }))).toBe('gpt5_2')
       expect(getThinkModelType(createModel({ id: 'gpt-5.4-mini' }))).toBe('gpt5_2')
-      expect(getThinkModelType(createModel({ id: 'gpt-5.9' }))).toBe('gpt5_2')
+    })
+
+    it('should return gpt56 for GPT-5.6+ models', () => {
+      expect(getThinkModelType(createModel({ id: 'gpt-5.9' }))).toBe('gpt56')
     })
 
     it('should return gpt5_2 for future GPT-5.x codex models (5.3+, supports none)', () => {
@@ -884,11 +887,14 @@ describe('getThinkModelType - Comprehensive Coverage', () => {
       expect(getThinkModelType(createModel({ id: 'gpt-5.4-codex' }))).toBe('gpt5_2')
     })
 
-    it('should return gpt52pro for future GPT-5.x Pro models', () => {
+    it('should return gpt52pro for future GPT-5.3~5.5 Pro models', () => {
       expect(getThinkModelType(createModel({ id: 'gpt-5.3-pro' }))).toBe('gpt52pro')
       expect(getThinkModelType(createModel({ id: 'gpt-5.4-pro' }))).toBe('gpt52pro')
       expect(getThinkModelType(createModel({ id: 'gpt-5.4-pro-preview' }))).toBe('gpt52pro')
-      expect(getThinkModelType(createModel({ id: 'gpt-5.9-pro' }))).toBe('gpt52pro')
+    })
+
+    it('should return gpt6pro for GPT-5.6+ Pro models', () => {
+      expect(getThinkModelType(createModel({ id: 'gpt-5.9-pro' }))).toBe('gpt6pro')
     })
   })
 
@@ -2724,21 +2730,21 @@ describe('Claude Models', () => {
       expect(getThinkModelType(createModel({ id: 'anthropic.claude-opus-4-6-v1' }))).toBe('claude46')
     })
 
-    it('should return claude46 for Claude Opus 4.7 and newer models', () => {
-      expect(getThinkModelType(createModel({ id: 'claude-opus-4-7' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-opus-4-8' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'anthropic.claude-opus-4-8-v1:0' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-opus-4-10' }))).toBe('claude46')
+    it('should return claude5 for Claude Opus 4.7 and newer models', () => {
+      expect(getThinkModelType(createModel({ id: 'claude-opus-4-7' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-opus-4-8' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'anthropic.claude-opus-4-8-v1:0' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-opus-4-10' }))).toBe('claude5')
     })
 
-    it('should return claude46 for the whole Claude Fable line (shares the 4.6 effort list)', () => {
-      expect(getThinkModelType(createModel({ id: 'claude-fable-5' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-fable-5-7' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-fable-5.7' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'anthropic.claude-fable-5-v1:0' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-fable-5-20260101' }))).toBe('claude46')
+    it('should return claude5 for the whole Claude Fable line (supports xhigh + max)', () => {
+      expect(getThinkModelType(createModel({ id: 'claude-fable-5' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-fable-5-7' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-fable-5.7' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'anthropic.claude-fable-5-v1:0' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-fable-5-20260101' }))).toBe('claude5')
       // Future Fable majors must keep working too (no hardcoded -5 anywhere in the chain).
-      expect(getThinkModelType(createModel({ id: 'claude-fable-6' }))).toBe('claude46')
+      expect(getThinkModelType(createModel({ id: 'claude-fable-6' }))).toBe('claude5')
     })
 
     it('should return default for non-reasoning Claude models', () => {
@@ -2809,11 +2815,11 @@ describe('Claude Models', () => {
   })
 
   describe('Claude Opus 4.7+ thinking model type and token limits', () => {
-    it('routes Opus 4.7+ through the claude46 thinking type', () => {
-      expect(getThinkModelType(createModel({ id: 'claude-opus-4-7' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'anthropic.claude-opus-4-7-v1' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-opus-4-8' }))).toBe('claude46')
-      expect(getThinkModelType(createModel({ id: 'claude-opus-4-10' }))).toBe('claude46')
+    it('routes Opus 4.7+ through the claude5 thinking type', () => {
+      expect(getThinkModelType(createModel({ id: 'claude-opus-4-7' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'anthropic.claude-opus-4-7-v1' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-opus-4-8' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-opus-4-10' }))).toBe('claude5')
     })
 
     it('returns 128K max tokens for Opus 4.7+ models', () => {

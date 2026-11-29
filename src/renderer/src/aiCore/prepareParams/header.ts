@@ -1,4 +1,4 @@
-import { isClaude4SeriesModel, isClaude45ReasoningModel } from '@renderer/config/models'
+import { isClaude4SeriesModel, isClaude45ReasoningModel, isClaude5PlusModel } from '@renderer/config/models'
 import { getProviderByModel } from '@renderer/services/AssistantService'
 import type { Assistant, Model } from '@renderer/types'
 import { isToolUseModeFunction } from '@renderer/utils/assistant'
@@ -21,7 +21,7 @@ export function addAnthropicHeaders(assistant: Assistant, model: Model): string[
   ) {
     anthropicHeaders.push(INTERLEAVED_THINKING_HEADER)
   }
-  if (isClaude4SeriesModel(model)) {
+  if (isClaude4SeriesModel(model) || isClaude5PlusModel(model)) {
     if (isVertexProvider(provider) && assistant.enableWebSearch) {
       anthropicHeaders.push(WEBSEARCH_HEADER)
     }

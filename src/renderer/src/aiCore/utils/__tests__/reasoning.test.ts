@@ -1382,10 +1382,7 @@ describe('reasoning utils', () => {
       })
     })
 
-    it('should not add effort for DeepSeek V4+ when effort is outside the documented set', async () => {
-      // Guard against silent downgrade: if MODEL_SUPPORTED_REASONING_EFFORT.deepseek_v4 ever gains
-      // new levels (low/medium/auto), the explicit effortMap must be extended — otherwise effort
-      // is omitted here rather than being silently mapped to 'high'.
+    it('should map DeepSeek V4+ medium effort to high on the Claude endpoint', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel, isDeepSeekV4PlusModel, findTokenLimit } =
         await import('@renderer/config/models')
 
@@ -1409,9 +1406,9 @@ describe('reasoning utils', () => {
       const result = getAnthropicReasoningParams(assistant, model)
       expect(result).toEqual({
         thinking: { type: 'enabled', budgetTokens: expect.any(Number) },
-        sendReasoning: true
+        sendReasoning: true,
+        effort: 'high'
       })
-      expect(result).not.toHaveProperty('effort')
     })
 
     it('should not add effort for non-DeepSeek models on the Claude endpoint', async () => {

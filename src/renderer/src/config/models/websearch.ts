@@ -14,17 +14,18 @@ import {
 export { GEMINI_FLASH_MODEL_REGEX } from './utils'
 
 import { isEmbeddingModel, isRerankModel } from './embedding'
-import { isClaude4SeriesModel } from './reasoning'
+import { isGPT5FamilyModel } from './openai'
+import { isClaude4SeriesModel, isClaude5PlusModel, isMuseReasoningModel } from './reasoning'
 import { isAnthropicModel } from './utils'
 import { isTextToImageModel } from './vision'
 
 const CLAUDE_SUPPORTED_WEBSEARCH_REGEX = new RegExp(
-  `\\b(?:claude-3(-|\\.)(7|5)-sonnet(?:-[\\w-]+)|claude-3(-|\\.)5-haiku(?:-[\\w-]+)|claude-(haiku|sonnet|opus)-4(?:-[\\w-]+)?|claude-fable-\\d+(?:-[\\w-]+)?)\\b`,
+  `\\b(?:claude-3(-|\\.)(7|5)-sonnet(?:-[\\w-]+)|claude-3(-|\\.)5-haiku(?:-[\\w-]+)|claude-(?:haiku|sonnet|opus)-(?:[4-9]|\\d{2,})(?:[.-]\\d+)?(?:-[\\w-]+)?|claude-(?:fable|mythos)-(?:\\d+(?:[.-]\\d+)?|preview)(?:-[\\w-]+)?)\\b`,
   'i'
 )
 
 export const GEMINI_SEARCH_REGEX = new RegExp(
-  'gemini-(?:2(?!.*-image-preview).*(?:-latest)?|3(?:\\.\\d+)?-(?:flash|pro)(?:-(?:image-)?preview)?|flash-latest|pro-latest|flash-lite-latest)(?:-[\\w-]+)*$',
+  'gemini-(?:2(?!.*-image-preview).*(?:-latest)?|3(?:\\.\\d+)?-(?:flash|pro)(?:-(?:image-)?preview)?|(?:3\\.[5-9]|[4-9]|\\d{2,})(?:\\.\\d+)?-(?!image\\b)[\\w]+(?:-(?:image-)?preview)?|flash-latest|pro-latest|flash-lite-latest)(?:-[\\w-]+)*$',
   'i'
 )
 
@@ -56,7 +57,7 @@ export function isWebSearchModel(model: Model): boolean {
   // bedrock不支持, azure支持
   if (isAnthropicModel(model) && !(provider.id === SystemProviderIds['aws-bedrock'])) {
     if (isVertexProvider(provider)) {
-      return isClaude4SeriesModel(model)
+      return isClaude4SeriesModel(model) || isClaude5PlusModel(model)
     }
     return CLAUDE_SUPPORTED_WEBSEARCH_REGEX.test(modelId)
   }
@@ -113,8 +114,10 @@ export function isWebSearchModel(model: Model): boolean {
 
   if (provider.id === 'dashscope') {
     const models = ['qwen-turbo', 'qwen-max', 'qwen-plus', 'qwq', 'qwen-flash', 'qwen3-max']
-    // matches id like qwen-max-0919, qwen-max-latest
-    return models.some((i) => modelId.startsWith(i))
+    if (models.some((i) => modelId.startsWith(i))) {
+      return true
+    }
+    return /^(?:qwen3\.[5-9]|qwen(?:[4-9]|\d{2,})(?:\.\d+)?)-(?:max|plus|flash|turbo)/i.test(modelId)
   }
 
   if (provider.id === 'openrouter') {
@@ -175,7 +178,9 @@ export function isOpenAIWebSearchModel(model: Model): boolean {
     (modelId.includes('gpt-4o') && !modelId.includes('gpt-4o-image')) ||
     modelId.includes('o3') ||
     modelId.includes('o4') ||
-    (modelId.includes('gpt-5') && !modelId.includes('chat'))
+    /(?:^|\/)o(?:[5-9]|\d{2,})(?:-[\w.-]+)?$/.test(modelId) ||
+    (isGPT5FamilyModel(model) && !modelId.includes('chat')) ||
+    isMuseReasoningModel(model)
   )
 }
 

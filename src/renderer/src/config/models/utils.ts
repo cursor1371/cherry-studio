@@ -35,7 +35,10 @@ export function isSupportFlexServiceTierModel(model: Model): boolean {
   }
   const modelId = getLowerBaseModelName(model.id)
   return (
-    (modelId.includes('o3') && !modelId.includes('o3-mini')) || modelId.includes('o4-mini') || modelId.includes('gpt-5')
+    (modelId.includes('o3') && !modelId.includes('o3-mini')) ||
+    modelId.includes('o4-mini') ||
+    /(?:^|\/)o(?:[5-9]|\d{2,})(?:-[\w.-]+)?$/.test(modelId) ||
+    isGPT5FamilyModel(model)
   )
 }
 
@@ -332,10 +335,34 @@ export const isGemini3Model = (model: Model) => {
   return modelId.includes('gemini-3') || modelId === 'gemini-flash-latest' || modelId === 'gemini-pro-latest'
 }
 
-// major version, including 3.x aliases
+export const isGemini4OrNewerModel = (model: Model | undefined | null): boolean => {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id)
+  return /gemini-(?:[4-9]|\d{2,})(?:\.\d+)?-(?!image\b)[\w]+(?:-[\w-]+)*$/i.test(modelId)
+}
+
+export const isGemini4XhighModel = (model: Model | undefined | null): boolean => {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id)
+  return /gemini-4-(?:neon|hydrogen)(?:-[\w-]+)*$/i.test(modelId)
+}
+
+export const isGemini37PlusFlashModel = (model: Model | undefined | null): boolean => {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id)
+  return /gemini-3\.(?:[7-9]|\d{2,})-flash(?!-image)(?:-[\w-]+)*$/i.test(modelId)
+}
+
+// Gemini 3.x and 4+ use the thinkingLevel API rather than legacy thinkingBudget
 export const isGemini3ThinkingTokenModel = (model: Model) => {
   const modelId = getLowerBaseModelName(model.id)
-  return isGemini3Model(model) && !modelId.includes('image')
+  return (isGemini3Model(model) || isGemini4OrNewerModel(model)) && !modelId.includes('image')
 }
 
 /**
@@ -410,64 +437,51 @@ export const isGemini31ProModel = (model: Model | undefined | null): boolean => 
 }
 
 /**
- * Check if the model is Claude Opus 4.6
- * Supports various formats including:
- * - Direct API: claude-opus-4-6
- * - AWS Bedrock: anthropic.claude-opus-4-6-v1
- * - GCP Vertex AI: claude-opus-4-6
- * @param model - The model to check
- * @returns true if the model is Claude 4.6 series model
+ * Check if the model is Claude 4.6 series
  */
 export function isClaude46SeriesModel(model: Model | undefined | null): boolean {
   if (!model) {
     return false
   }
   const modelId = getLowerBaseModelName(model.id, '/')
-  // Supports various formats:
-  // - Direct API: claude-opus-4-6, claude-opus-4.6
-  // - AWS Bedrock: anthropic.claude-opus-4-6-v1
-  // - GCP Vertex AI: claude-opus-4-6
   const regex = /(?:anthropic\.)?claude-(?:opus|sonnet)-4[.-]6(?:[@\-:][\w\-:]+)?$/i
   return regex.test(modelId)
 }
 
+export function isClaudeMythosPreviewModel(model: Model | undefined | null): boolean {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^(?:anthropic\.)?claude-mythos-preview(?:[@\-:][\w\-:]+)?$/i.test(modelId)
+}
+
 /**
- * Detect the Claude version boundary shared by several behavior checks (adaptive thinking
- * support, and rejection of temperature / top-p / top-k sampling). It is the single source
- * of truth for "Opus 4.7+ or Fable 5+", so each consumer can diverge from it later if a
- * specific API rule changes.
- *
- * Recognizes the usual id shapes:
- * - Direct API:  claude-opus-4-7, claude-opus-4.7, claude-opus-5, claude-fable-5
- * - AWS Bedrock: anthropic.claude-opus-4-7-v1, anthropic.claude-fable-5-v1
- * - Provider / Vertex prefixes: anthropic/claude-opus-4-7
- *
- * Version rules (a missing minor counts as 0, so `claude-opus-5` is treated as 5.0):
- * - Opus qualifies when major.minor >= 4.7 — i.e. 4.7+, every 5.x, and any later major.
- * - Fable qualifies for every version: the Fable line started at 5 with the newer behavior.
- *
- * Date-stamped base ids such as `claude-opus-4-20250514` must NOT be read as 4.<date>.
- * A minor is therefore capped at two digits, letting the date fall through to the
- * trailing-suffix group instead of being parsed as the minor version.
- *
- * @param model - The model to check
- * @returns true if the model is Claude Opus 4.7+ or Fable 5+
+ * Detect the Claude version boundary shared by adaptive thinking support and
+ * rejection of temperature / top-p / top-k sampling:
+ * - Opus 4.7+ (including 4.8 and 5+)
+ * - Sonnet 5+, Haiku 5+, Fable 5+, Mythos 5+ and Mythos Preview
  */
 function isClaudeOpus47OrNewerModel(model: Model | undefined | null): boolean {
   if (!model) {
     return false
   }
+  if (isClaudeMythosPreviewModel(model)) {
+    return true
+  }
   const modelId = getLowerBaseModelName(model.id, '/')
   // major is required; minor is optional and capped at two digits so date suffixes
   // (e.g. -20250514) fall into the trailing-suffix group rather than being read as a minor.
-  const match = modelId.match(/^(?:anthropic\.)?claude-(opus|fable)-(\d+)(?:[.-](\d{1,2}))?(?:[@\-:][\w\-:]+)?$/i)
+  const match = modelId.match(
+    /^(?:anthropic\.)?claude-(opus|fable|sonnet|haiku|mythos)-(\d+)(?:[.-](\d{1,2}))?(?:[@\-:][\w\-:]+)?$/i
+  )
   if (!match) {
     return false
   }
   const family = match[1].toLowerCase()
   const major = Number(match[2])
   const minor = match[3] ? Number(match[3]) : 0
-  if (family === 'fable') {
+  if (family === 'fable' || family === 'mythos' || family === 'sonnet' || family === 'haiku') {
     return major >= 5
   }
   // Opus: major.minor must be >= 4.7
